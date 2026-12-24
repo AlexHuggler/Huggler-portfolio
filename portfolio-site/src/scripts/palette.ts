@@ -232,6 +232,7 @@ function bind(): void {
   document.addEventListener("astro:before-swap", close);
 }
 
-// The dialog is transition:persist'ed, so bind once and survive navigations.
+// The dialog is transition:persist'ed (by name: an automatic id would differ from
+// page to page), so bind once and survive navigations.
 bind();
 document.addEventListener("astro:page-load", bind);

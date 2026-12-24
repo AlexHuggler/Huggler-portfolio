@@ -141,7 +141,7 @@ export default function ChartCard({
       <footer className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-t border-border pt-3">
         {takeaway ? (
           <figcaption className="min-w-0 flex-[1_1_18rem] text-[13px] leading-relaxed text-fg/90">
-            <span className="mr-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-accent-fg">
+            <span className="mr-1.5 text-[13px] font-medium text-accent-fg">
               Takeaway
             </span>
             {takeaway}

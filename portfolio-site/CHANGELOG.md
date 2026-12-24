@@ -2,6 +2,66 @@
 
 All notable changes to the portfolio site. Versions follow `package.json`.
 
+## 0.3.0 — 2026-12-24
+
+The site tells its story in 3D. One canvas of 5,040 metal bars re-forms as you
+scroll, and every arrangement is a chart of a real count. No measured number,
+career figure or project claim changed.
+
+### Home
+
+- **A scroll story** replaces the stacked sections: raw records winding into a
+  tower, three forecasts becoming twenty-five, the accounts that stand out in
+  a field, one scene per project, and the same bars in place at the end. Each
+  scene has a caption saying what one bar stands for.
+- Evidence, principles and stack follow as plain pages, with career figures
+  still kept apart from reproducible ones.
+
+### The 3D stage
+
+- `src/scripts/stage/`: a small WebGL2 renderer with no 3D library. Scenes
+  are built from `src/data/stage.ts`, which reads `experience.ts`,
+  `measured.json` and the SQL corpus, so a re-measured project changes its
+  scene and its caption together.
+- The canvas survives page navigation. Each case study, the project list,
+  About and Contact open with their own scene, and the bars travel there from
+  the page before. Pointing at a project in the list previews its scene.
+- It loads after the page when the browser is idle, and never under Save-Data.
+  Without WebGL2 every page reads complete.
+- Same motion policy as before: nothing runs off-screen or in a hidden tab,
+  the one looping scene has a pause control, and reduced motion gets still
+  scenes. So do machines that can't keep up, and machines without a graphics
+  chip, where a worker draws the stills.
+
+### Design system
+
+- New palette from the metals in the scene: brushed silver (light), deep
+  petrol (dark), verdigris for links and controls. The blue-cyan gradient,
+  grid, glow and grain are gone.
+- One typeface in two widths (Archivo), with JetBrains Mono kept for code.
+  Space Grotesk and Inter are removed. Small all-caps monospace labels became
+  sentence-case text at a readable size.
+- Tight corners, flat plates with a hairline edge, and shadows only on things
+  that float.
+- New chart colours, re-validated in both themes for colour-blind separation
+  and contrast. New mark, favicons and link-preview picture.
+
+### Other pages
+
+- A shared page header carries the scene and its caption. The project list
+  replaces the screenshot cards. The case studies keep every demo, metric and
+  caveat; captured terminal output now sits under the metrics it belongs to.
+
+### Tooling
+
+- `npm run qa` also checks the stage: it starts, pauses, holds still with
+  reduced motion, survives navigation, and the pages work without WebGL.
+- `scripts/generate-og.mjs` photographs the home page instead of a separate
+  template.
+- Removed: `HeroPipeline`, `WorkRow`, `ExperienceTeaser`, `reveal.ts`,
+  `og-template.html`, two terminal screenshots whose output is on the pages as
+  text, and the Inter and Space Grotesk packages.
+
 ## 0.2.1 — 2026-10-05
 
 Follows the SQL optimizer's live benchmark and EXPLAIN step (PR #16), and

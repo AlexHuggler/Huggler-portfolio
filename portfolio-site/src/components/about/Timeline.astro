@@ -15,14 +15,14 @@ import { roles, monthLabel, durationLabel } from "../../data/experience";
       <details class="card group overflow-hidden" open>
         <summary class="flex cursor-pointer list-none flex-wrap items-start justify-between gap-x-6 gap-y-2 p-5 md:p-6">
           <div class="min-w-0">
-            <p class="font-mono text-[11px] text-muted">
+            <p class="text-[13px] text-muted">
               {monthLabel(r.start)} – {monthLabel(r.end)} · {durationLabel(r.start, r.end)}
               {!r.end && <span class="status-chip ml-2 align-middle" data-status="measured">Current</span>}
             </p>
             <h3 class="mt-2 text-lg font-semibold tracking-tight md:text-xl">{r.title}</h3>
             <p class="mt-0.5 text-sm text-muted">{r.company} · {r.location}</p>
           </div>
-          <span class="mt-1 inline-flex items-center gap-1.5 font-mono text-[11px] text-muted no-print">
+          <span class="mt-1 inline-flex items-center gap-1.5 text-[13px] text-muted no-print">
             <span class="group-open:hidden">Expand</span><span class="hidden group-open:inline">Collapse</span>
             <svg class="h-3 w-3 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </span>

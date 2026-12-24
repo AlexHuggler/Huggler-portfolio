@@ -87,11 +87,9 @@ const kindLabel = (m: MeasuredMetric) => ({ measured: "Measured", count: "Test r
   title="Evidence ledger"
   description="Where every number on alexhuggler.com comes from: the make targets, transcripts, cross-checks, environment, and the limitations the data exposes."
 >
-  <section class="relative overflow-hidden border-b border-border">
-    <div class="absolute inset-0 grid-bg pointer-events-none" aria-hidden="true"></div>
-    <div class="container-page relative py-16 md:py-20">
-      <p class="kicker">Evidence ledger</p>
-      <h1 class="display-2 mt-4 max-w-[20ch]">Every number on this site, with its method.</h1>
+  <section>
+    <div class="container-page pb-6 pt-14 md:pt-20">
+      <h1 class="display-2 max-w-[18ch]">Every number on this site, with its method.</h1>
       <p class="lede mt-5">
         Demo metrics are produced by one recorder that runs each project's own
         <code class="font-mono text-[0.9em]">make</code> targets, keeps the transcript, and
@@ -100,37 +98,34 @@ const kindLabel = (m: MeasuredMetric) => ({ measured: "Measured", count: "Test r
       </p>
 
       <ol class="mt-10 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-5">
-        {steps.map((s, i) => (
+        {steps.map((s) => (
           <li class="relative bg-surface p-5">
-            <p class="font-mono text-[11px] text-accent-fg">{s.k}</p>
+            <p class="text-[13px] text-accent-fg">{s.k}</p>
             <p class="mt-2 font-semibold tracking-tight">{s.t}</p>
             <p class="mt-1 text-xs leading-relaxed text-muted">{s.d}</p>
-            {i < steps.length - 1 && (
-              <span class="absolute right-3 top-5 hidden font-mono text-muted lg:block" aria-hidden="true">→</span>
-            )}
           </li>
         ))}
       </ol>
 
       <dl class="spec card mt-6 p-5 sm:grid-cols-[auto_1fr_auto_1fr]">
-        <dt>Measured</dt><dd class="font-mono text-[13px]">{measured.measuredOn}</dd>
-        <dt>Seed</dt><dd class="font-mono text-[13px]">42 (all generators)</dd>
-        <dt>CPU</dt><dd class="font-mono text-[13px]">{env.cpus} vCPU · {env.cpu}</dd>
-        <dt>Runtime</dt><dd class="font-mono text-[13px]">Python {env.python} · {env.uv}</dd>
-        <dt>OS</dt><dd class="font-mono text-[13px] break-all">{env.os}</dd>
-        <dt>Re-run</dt><dd class="font-mono text-[13px]">npm run measure</dd>
+        <dt>Measured</dt><dd>{measured.measuredOn}</dd>
+        <dt>Seed</dt><dd>42 (all generators)</dd>
+        <dt>CPU</dt><dd>{env.cpus} vCPU · {env.cpu}</dd>
+        <dt>Runtime</dt><dd>Python {env.python} · {env.uv}</dd>
+        <dt>OS</dt><dd class="break-all">{env.os}</dd>
+        <dt>Re-run</dt><dd>npm run measure</dd>
       </dl>
     </div>
   </section>
 
   <section id="ledger" class="container-page scroll-mt-20 py-20">
-    <SectionHeader index="01" eyebrow="Ledger" title="All measured metrics" description="Anchored by id — metric tiles across the site link straight to their row." />
+    <SectionHeader title="All measured metrics" description="Anchored by id — metric tiles across the site link straight to their row." />
     <div class="space-y-10">
       {byProject.map(({ slug, metrics }) => (
         <div>
           <h3 class="mb-3 flex flex-col gap-1 text-lg font-semibold tracking-tight sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
             <a href={`/projects/${slug}`} class="hover:text-accent-fg">{projectTitles[slug]}</a>
-            <span class="font-mono text-[11px] font-normal text-muted">{measured.evaluations[slug as keyof typeof measured.evaluations].method}</span>
+            <span class="font-mono text-[12px] font-normal leading-relaxed text-muted">{measured.evaluations[slug as keyof typeof measured.evaluations].method}</span>
           </h3>
           <div class="card overflow-x-auto" tabindex="0" role="region" aria-label={`${projectTitles[slug]} metrics (scrollable)`}>
             <table class="ledger w-full text-left text-sm" role="table">
@@ -145,14 +140,14 @@ const kindLabel = (m: MeasuredMetric) => ({ measured: "Measured", count: "Test r
               <tbody role="rowgroup">
                 {metrics.map((m) => (
                   <tr id={`m-${m.id}`} role="row">
-                    <td role="cell" class="whitespace-nowrap font-mono font-semibold">{m.value}</td>
+                    <td role="cell" class="tabular whitespace-nowrap text-[15px] font-semibold">{m.value}</td>
                     <td role="cell">
                       <p>{m.label}</p>
-                      <p class="mt-0.5 font-mono text-[11px] text-muted">{m.sublabel}</p>
+                      <p class="mt-0.5 text-[13px] text-muted">{m.sublabel}</p>
                       {m.caveat && <p class="mt-1.5 text-xs text-warn-fg">Caveat: {m.caveat}</p>}
                     </td>
                     <td role="cell"><span class="status-chip" data-status={m.kind}>{kindLabel(m)}</span></td>
-                    <td role="cell" class="font-mono text-[11px] text-muted">{m.method}</td>
+                    <td role="cell" class="font-mono text-[12px] text-muted">{m.method}</td>
                   </tr>
                 ))}
               </tbody>
@@ -169,10 +164,10 @@ const kindLabel = (m: MeasuredMetric) => ({ measured: "Measured", count: "Test r
               <tbody role="rowgroup">
                 {siteOnly.map((m) => (
                   <tr id={`m-${m.id}`} role="row">
-                    <td role="cell" class="whitespace-nowrap font-mono font-semibold">{m.value}</td>
-                    <td role="cell"><p>{m.label}</p><p class="mt-0.5 font-mono text-[11px] text-muted">{m.sublabel}</p></td>
+                    <td role="cell" class="tabular whitespace-nowrap text-[15px] font-semibold">{m.value}</td>
+                    <td role="cell"><p>{m.label}</p><p class="mt-0.5 text-[13px] text-muted">{m.sublabel}</p></td>
                     <td role="cell"><span class="status-chip" data-status={m.kind}>{kindLabel(m)}</span></td>
-                    <td role="cell" class="font-mono text-[11px] text-muted">{m.method}</td>
+                    <td role="cell" class="font-mono text-[12px] text-muted">{m.method}</td>
                   </tr>
                 ))}
               </tbody>
@@ -185,25 +180,23 @@ const kindLabel = (m: MeasuredMetric) => ({ measured: "Measured", count: "Test r
 
   <section id="limitations" class="container-page scroll-mt-20 pb-20">
     <SectionHeader
-      index="02"
-      eyebrow="Known limitations"
       title="What the data itself exposes"
       description="Found while re-measuring. Each is fixable in the project code; until then the site labels the affected numbers instead of hiding them."
     />
     <ul class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {limitations.map((l) => (
-        <li class="card card-pad reveal flex flex-col">
+        <li class="card card-pad flex flex-col">
           <span class="status-chip self-start" data-status="stub">Limitation</span>
           <h3 class="mt-3 font-semibold tracking-tight">{l.title}</h3>
           <p class="mt-2 flex-1 text-sm leading-relaxed text-muted">{l.body}</p>
-          <a href={l.href} class="link mt-4 self-start font-mono text-[11px]">See it on the page →</a>
+          <a href={l.href} class="link mt-4 self-start text-[13px]">See it on the page</a>
         </li>
       ))}
     </ul>
   </section>
 
   <section id="not-measured" class="container-page scroll-mt-20 pb-20">
-    <SectionHeader index="03" eyebrow="Not measured" title="Deliberately left unclaimed" description="Things a reviewer might expect a number for. They need infrastructure or work that doesn't exist yet, so there is no number." />
+    <SectionHeader title="Deliberately left unclaimed" description="Things a reviewer might expect a number for. They need infrastructure or work that doesn't exist yet, so there is no number." />
     <div class="grid gap-4 md:grid-cols-3">
       {order.map((slug) => (
         <div class="card card-pad">
@@ -222,7 +215,7 @@ const kindLabel = (m: MeasuredMetric) => ({ measured: "Measured", count: "Test r
   </section>
 
   <section id="transcripts" class="container-page scroll-mt-20 pb-20">
-    <SectionHeader index="04" eyebrow="Transcripts" title="Raw command output" description="Exactly what the make targets printed during the last measurement run." />
+    <SectionHeader title="Raw command output" description="Exactly what the make targets printed during the last measurement run." />
     <div class="space-y-3">
       {transcripts.map((t) => (
         <details class="card group overflow-hidden">
@@ -231,7 +224,7 @@ const kindLabel = (m: MeasuredMetric) => ({ measured: "Measured", count: "Test r
             <svg class="h-3.5 w-3.5 text-muted transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </summary>
           <div class="border-t border-border" data-code-copy>
-            <pre class="max-h-[480px] overflow-auto bg-surface-2 p-5 font-mono text-[11.5px] leading-relaxed text-fg/90" tabindex="0">{t.text}</pre>
+            <pre class="max-h-[480px] overflow-auto bg-surface-2 p-5 font-mono text-[12.5px] leading-relaxed text-fg/90" tabindex="0">{t.text}</pre>
           </div>
         </details>
       ))}
@@ -239,7 +232,7 @@ const kindLabel = (m: MeasuredMetric) => ({ measured: "Measured", count: "Test r
   </section>
 
   <section id="reproduce" class="container-page scroll-mt-20 pb-8">
-    <SectionHeader index="05" eyebrow="Reproduce" title="Run it yourself" />
+    <SectionHeader title="Run it yourself" />
     <div class="card overflow-hidden" data-code-copy>
       <pre class="overflow-x-auto bg-surface-2 p-5 font-mono text-[12.5px] leading-relaxed" tabindex="0"><code>git clone https://github.com/AlexHuggler/Huggler-portfolio
 cd Huggler-portfolio/portfolio-site
@@ -252,7 +245,7 @@ npm run build          # the site re-renders from the new measured.json</code></
 
 <style>
   .ledger th {
-    @apply border-b border-border bg-surface-2 px-4 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-muted;
+    @apply border-b border-border bg-surface-2 px-4 py-2.5 text-[13px] font-medium text-muted;
   }
   .ledger td {
     @apply border-b border-border px-4 py-3 align-top;
@@ -301,15 +294,18 @@ npm run build          # the site re-renders from the new measured.json</code></
     .ledger td:nth-child(4) {
       grid-column: 1 / -1;
     }
+    .ledger td:nth-child(4) {
+      overflow-wrap: anywhere;
+    }
     .ledger td:nth-child(3) {
       grid-column: 2;
       grid-row: 1;
     }
     .ledger td:nth-child(4)::before {
-      content: "Method · ";
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      font-size: 10px;
+      content: "Method: ";
+      font-family: theme("fontFamily.sans");
+      font-size: 13px;
+      font-weight: 500;
     }
     .ledger tr:target td:first-child {
       box-shadow: none;

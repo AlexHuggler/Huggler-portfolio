@@ -1,0 +1,38 @@
+---
+/** A project as a beat: the problem, two measured results, and where to go next. */
+import Beat from "./Beat.astro";
+import { projectScene } from "../../data/stage";
+import type { MeasuredMetric } from "../../data/measured";
+
+interface Props {
+  slug: keyof typeof projectScene;
+  title: string;
+  problem: string;
+  repoUrl: string;
+  metrics: MeasuredMetric[];
+  side?: "left" | "right";
+}
+const { slug, title, problem, repoUrl, metrics, side } = Astro.props;
+---
+
+<Beat scene={projectScene[slug]} side={side}>
+  <h3 class="beat-title">
+    <a href={`/projects/${slug}`} class="hover:text-accent-fg" transition:name={`project-title-${slug}`}>{title}</a>
+  </h3>
+  <p class="mt-5 text-step-0 leading-relaxed text-muted">{problem}</p>
+  <dl class="mt-7 grid grid-cols-2 gap-6">
+    {metrics.map((m) => (
+      <div class="flex flex-col">
+        <dt class="order-2 mt-1.5 text-sm leading-snug text-muted">{m.label}</dt>
+        <dd class="order-1 font-display text-step-2 font-semibold leading-none tracking-tight">{m.value}</dd>
+      </div>
+    ))}
+  </dl>
+  <slot />
+  <div class="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+    <a href={`/projects/${slug}`} class="btn btn-primary">Read the case study</a>
+    <a href={repoUrl} target="_blank" rel="noopener noreferrer" class="link text-sm">
+      Source on GitHub<span class="sr-only"> (opens in new tab)</span>
+    </a>
+  </div>
+</Beat>

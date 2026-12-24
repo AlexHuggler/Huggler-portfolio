@@ -11,6 +11,9 @@
  * - keyboard flows: skip link, palette, tabs, mobile menu, market filter,
  *   feed pause;
  * - reduced motion: no running CSS/Web animations after load;
+ * - the 3D stage, with WebGL drawn in software: starts, stops when paused or
+ *   settled, holds still with reduced motion or without a GPU, survives navigation, and every
+ *   page with a scene reads complete without WebGL;
  * - print: /resume fits in two pages;
  * - optional screenshots at 375/768/1280/1440 in both themes.
  *
@@ -63,9 +66,9 @@ const ok = (msg) => console.log(`  ok   ${msg}`);
 
 const browser = await chromium.launch({ executablePath: EXEC, args: ["--no-sandbox"] });
 
-async function newPage({ theme = "light", width = 1280, reducedMotion = "no-preference" } = {}) {
-  const ctx = await browser.newContext({
-    viewport: { width, height: 900 },
+async function newPage({ theme = "light", width = 1280, height = 900, reducedMotion = "no-preference", from = browser } = {}) {
+  const ctx = await from.newContext({
+    viewport: { width, height },
     colorScheme: theme,
     reducedMotion,
     acceptDownloads: true,
@@ -232,6 +235,18 @@ console.log("\n# Keyboard");
     () => ok("palette Enter navigates"),
     () => fail("palette Enter did not navigate"),
   );
+
+  // Everything above was a full page load; now arrive by a link and search again.
+  await page.goto(BASE + "/", { waitUntil: "networkidle" });
+  await page.locator('header a[href="/about"]').first().click();
+  await page.waitForURL(/\/about/);
+  await page.waitForTimeout(600);
+  await page.keyboard.press("Control+k");
+  await page.waitForTimeout(300);
+  const dialogs = await page.locator("dialog[open]").count();
+  dialogs === 1 && page.__errors.length === 0
+    ? ok("palette still opens after following a link")
+    : fail(`palette after following a link: ${dialogs} open, ${page.__errors.join(" | ")}`);
   await page.context().close();
 }
 {
@@ -302,6 +317,113 @@ for (const route of ["/", "/projects/fraud-signals", "/projects/telecom-lakehous
   );
   running === 0 ? ok(`reduced motion ${route}: no infinite animations running`) : fail(`reduced motion ${route}: ${running} infinite animations running`);
   await page.context().close();
+}
+
+// --------------------------------------------------------------------------
+console.log("\n# 3D stage");
+{
+  // Software WebGL, so this passes on machines without a GPU. Small windows keep it quick.
+  const gl = await chromium.launch({
+    executablePath: EXEC,
+    args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+  });
+  const size = { width: 920, height: 520, from: gl };
+  // Where WebGL runs in software the stage shows stills. To test motion, hide the
+  // driver's name from it and give it a steady clock.
+  const asIfGpu = () => {
+    WebGL2RenderingContext.prototype.getParameter = () => "GPU";
+    const raf = window.requestAnimationFrame.bind(window);
+    let now = 0;
+    window.requestAnimationFrame = (cb) => raf(() => cb((now += 40)));
+  };
+  const countFrames = () => {
+    window.__stageTicks = 0;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => (window.__stageTicks++, raf(cb));
+  };
+  const stageOn = (page) =>
+    page.waitForFunction(() => document.getElementById("stage")?.hasAttribute("data-on"), null, { timeout: 60_000 }).then(
+      () => true,
+      () => false,
+    );
+  const framesIn = async (page, ms) => {
+    const before = await page.evaluate(() => window.__stageTicks);
+    await page.waitForTimeout(ms);
+    return (await page.evaluate(() => window.__stageTicks)) - before;
+  };
+  // Drawing in software is slow, so give things time to come to rest.
+  const rests = async (page) => {
+    for (let i = 0; i < 30; i++) if ((await framesIn(page, 1000)) === 0) return true;
+    return false;
+  };
+
+  {
+    const page = await newPage(size);
+    await page.addInitScript(asIfGpu);
+    await page.addInitScript(countFrames);
+    await page.goto(BASE + "/", { waitUntil: "load" });
+    (await stageOn(page)) ? ok("stage starts on /") : fail("stage did not start on /");
+    (await framesIn(page, 1500)) > 0 ? ok("opening scene is moving") : fail("opening scene is not moving");
+    await page.click("[data-stage-toggle]");
+    (await rests(page)) ? ok("pause stops the renderer") : fail("frames are still drawn while paused");
+    await page.click("[data-stage-toggle]");
+
+    await page.evaluate(() => document.querySelector('[data-scene="tiers"]').scrollIntoView({ block: "center", behavior: "instant" }));
+    (await rests(page)) ? ok("renderer sleeps once a scene has settled") : fail("frames are still drawn on a settled scene");
+
+    await page.evaluate(() => (document.querySelector("#stage canvas").__kept = true));
+    await page.locator('a[href="/projects/telecom-lakehouse"]').first().dispatchEvent("click");
+    await page.waitForURL(/telecom-lakehouse/);
+    await page.waitForTimeout(1500);
+    const kept = await page.evaluate(() => document.querySelector("#stage canvas")?.__kept === true && document.documentElement.dataset.stage === "on");
+    kept ? ok("the canvas survives page navigation") : fail("the canvas was rebuilt on navigation");
+    page.__errors.length ? fail(`console with the stage on: ${page.__errors.join(" | ")}`) : ok("no console errors with the stage on");
+    await page.context().close();
+  }
+  for (const [why, options] of [
+    ["reduced motion", { ...size, reducedMotion: "reduce" }],
+    ["software WebGL", size],
+  ]) {
+    const page = await newPage(options);
+    await page.addInitScript(countFrames);
+    await page.goto(BASE + "/", { waitUntil: "load" });
+    const on = await stageOn(page);
+    await page.waitForTimeout(500);
+    const frames = await framesIn(page, 1500);
+    const toggle = await page.locator("[data-stage-toggle]").isVisible();
+    on && frames === 0 && !toggle
+      ? ok(`${why}: a still scene, no pause control needed`)
+      : fail(`${why}: stage on: ${on}, ${frames} frames, pause control visible: ${toggle}`);
+    await page.context().close();
+  }
+  for (const theme of THEMES) {
+    const page = await newPage({ ...size, width: 1280, height: 720, theme, reducedMotion: "reduce" });
+    await page.goto(BASE + "/", { waitUntil: "load" });
+    await stageOn(page);
+    await axe(page, `${theme} / with the stage on`);
+    await page.context().close();
+  }
+  await gl.close();
+}
+{
+  // No WebGL2 at all.
+  for (const route of ["/", "/projects", "/projects/fraud-signals", "/about", "/contact"]) {
+    const page = await newPage();
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = () => null;
+    });
+    await page.goto(BASE + route, { waitUntil: "networkidle" });
+    await page.waitForFunction(() => document.documentElement.dataset.stage === "off", null, { timeout: 10_000 }).catch(() => {});
+    const state = await page.evaluate(() => ({
+      stage: document.documentElement.dataset.stage,
+      canvas: getComputedStyle(document.getElementById("stage")).visibility,
+      title: document.querySelector("h1")?.checkVisibility() ?? false,
+    }));
+    state.stage === "off" && state.canvas === "hidden" && state.title && !page.__errors.length
+      ? ok(`without WebGL ${route}: page stands on its own`)
+      : fail(`without WebGL ${route}: ${JSON.stringify(state)} ${page.__errors.join(" | ")}`);
+    await page.context().close();
+  }
 }
 
 // --------------------------------------------------------------------------

@@ -74,10 +74,10 @@ const dot: Record<string, string> = { source: "bg-border-strong", bronze: "bg-br
     <ol class="grid divide-border md:grid-cols-2 [&>li]:border-b [&>li]:border-border">
       {contracts.expectations.map((e, i) => (
         <li class="flex items-start gap-3 px-5 py-2.5">
-          <span class="mt-0.5 font-mono text-[10px] text-muted">{String(i + 1).padStart(2, "0")}</span>
+          <span class="mt-0.5 text-[13px] text-muted">{String(i + 1).padStart(2, "0")}</span>
           <div class="min-w-0">
             <p class="text-[13px] leading-snug">{e.rule}</p>
-            <p class="mt-0.5 truncate font-mono text-[10.5px] text-muted">{e.type}</p>
+            <p class="mt-0.5 truncate font-mono text-[12px] text-muted">{e.type}</p>
           </div>
         </li>
       ))}
@@ -97,7 +97,7 @@ const dot: Record<string, string> = { source: "bg-border-strong", bronze: "bg-br
     @apply border-b border-border px-3 py-2 text-center;
   }
   .contract-table thead th {
-    @apply pb-3 font-mono text-[10px] font-medium uppercase tracking-wider text-muted;
+    @apply pb-3 text-[13px] font-medium text-muted;
   }
   .contract-table tfoot th,
   .contract-table tfoot td {

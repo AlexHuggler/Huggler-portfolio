@@ -1,5 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import PageHeader from "../components/shared/PageHeader.astro";
+import StageToggle from "../components/shared/StageToggle.astro";
 
 const destinations = [
   { href: "/projects", label: "Projects", note: "Three end-to-end builds" },
@@ -10,32 +12,29 @@ const destinations = [
 ---
 
 <BaseLayout title="Page not found" description="This page doesn't exist — here are the places worth visiting instead.">
-  <section class="relative overflow-hidden">
-    <div class="absolute inset-0 grid-bg pointer-events-none" aria-hidden="true"></div>
-    <div class="container-page relative py-24 md:py-32">
-      <p class="kicker">Error 404 · no rows returned</p>
-      <h1 class="display-2 mt-4 max-w-[18ch]">That page isn't in the catalog.</h1>
-      <p class="lede mt-5">
-        The link may be stale, or the page moved during the redesign. Search
-        for it, or pick up from one of these.
-      </p>
-      <div class="mt-8 flex flex-wrap gap-3">
-        <button type="button" data-cmdk-open class="btn btn-primary">
-          Search the site <kbd class="ml-1 border-white/50 bg-transparent text-white">⌘K</kbd>
-        </button>
-        <a href="/" class="btn">Back to home</a>
-      </div>
-      <ul class="mt-14 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+  <PageHeader title="That page isn't in the catalog." scene="tower" note={false} measure={14}>
+    <p class="lede mt-5">
+      Error 404, no rows returned. The link may be stale, or the page has moved.
+      Search for it, or pick up from one of the pages below.
+    </p>
+    <div class="mt-8 flex flex-wrap gap-3">
+      <button type="button" data-cmdk-open class="btn btn-primary btn-lg">Search the site</button>
+      <a href="/" class="btn btn-lg">Back to home</a>
+    </div>
+    <div class="mt-8"><StageToggle /></div>
+  </PageHeader>
+  <div class="sheet border-t border-border">
+    <nav class="container-page py-16" aria-label="Suggested pages">
+      <ul class="grid gap-x-10 sm:grid-cols-2 lg:grid-cols-4">
         {destinations.map((d) => (
-          <li>
-            <a href={d.href} class="card card-interactive group flex h-full flex-col p-5">
-              <span class="font-display text-lg font-semibold tracking-tight">{d.label}</span>
-              <span class="mt-1 text-sm text-muted">{d.note}</span>
-              <span class="mt-4 font-mono text-xs text-accent-fg" aria-hidden="true">{d.href} →</span>
+          <li class="border-t border-border-strong">
+            <a href={d.href} class="group block py-5">
+              <span class="text-step-1 font-medium group-hover:text-accent-fg">{d.label}</span>
+              <span class="mt-1 block text-sm text-muted">{d.note}</span>
             </a>
           </li>
         ))}
       </ul>
-    </div>
-  </section>
+    </nav>
+  </div>
 </BaseLayout>

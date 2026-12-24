@@ -66,7 +66,7 @@ const layerLabel = { source: "source", bronze: "bronze", silver: "silver", gold:
         <p class="text-[15px] font-semibold tracking-tight">dbt_telecom · {dbt.models.length} models, {dbt.testCount} tests</p>
         <span class="data-chip" data-kind="real" title={dbt._meta.note}>Parsed from the dbt project</span>
       </div>
-      <p class="px-5 pt-2 font-mono text-[11px] text-muted md:hidden" aria-hidden="true">Swipe the graph sideways to follow Bronze → Silver → Gold →</p>
+      <p class="px-5 pt-2 text-[13px] text-muted md:hidden" aria-hidden="true">Swipe the graph sideways to follow Bronze → Silver → Gold →</p>
       <div class="overflow-x-auto px-3 pb-4 pt-2" tabindex="0" role="region" aria-label="dbt lineage graph (scrollable)">
         <div class="relative" style={`width:${width}px;height:${height + 40}px`}>
           <svg class="absolute inset-0" width={width} height={height + 40} aria-hidden="true">
@@ -94,14 +94,14 @@ const layerLabel = { source: "source", bronze: "bronze", silver: "silver", gold:
                 aria-pressed="false"
                 style={`left:${p.x}px;top:${p.y}px;width:${W}px;height:${H}px`}
               >
-                <span class:list={["block font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em]", n.layer !== "source" && `tier-text-${n.layer}`, n.layer === "source" && "text-muted"]}>
+                <span class:list={["block text-[13px] font-semibold", n.layer !== "source" && `tier-text-${n.layer}`, n.layer === "source" && "text-muted"]}>
                   {layerLabel[n.layer]}{m ? ` · ${m.materialized}` : ""}
                 </span>
                 <span class="mt-0.5 block truncate font-mono text-[12px] font-semibold text-fg" title={n.id}>{n.id}</span>
               </button>
             );
           })}
-          <p class="absolute bottom-0 left-4 flex items-center gap-2 font-mono text-[10px] text-muted">
+          <p class="absolute bottom-0 left-4 flex items-center gap-2 text-[13px] text-muted">
             <svg width="28" height="6" aria-hidden="true"><path d="M0 3 H28" class="lin-edge lin-edge-rel" /></svg>
             relationships test
           </p>
@@ -118,13 +118,13 @@ const layerLabel = { source: "source", bronze: "bronze", silver: "silver", gold:
         <dl class="mt-5 grid max-w-md grid-cols-4 gap-3">
           {(["bronze", "silver", "gold"] as const).map((layer) => (
             <div class="flex flex-col">
-              <dt class={`order-2 font-mono text-[10px] uppercase tracking-wider tier-text-${layer}`}>{layer}</dt>
-              <dd class="order-1 font-mono text-lg font-semibold">{dbt.models.filter((m) => m.layer === layer).length}</dd>
+              <dt class={`order-2 text-[13px] tier-text-${layer}`}>{layer}</dt>
+              <dd class="order-1 font-display text-lg font-semibold">{dbt.models.filter((m) => m.layer === layer).length}</dd>
             </div>
           ))}
           <div class="flex flex-col">
-            <dt class="order-2 font-mono text-[10px] uppercase tracking-wider text-muted">tests</dt>
-            <dd class="order-1 font-mono text-lg font-semibold">{dbt.testCount}</dd>
+            <dt class="order-2 text-[13px] text-muted">tests</dt>
+            <dd class="order-1 font-display text-lg font-semibold">{dbt.testCount}</dd>
           </div>
         </dl>
       </div>
@@ -139,15 +139,15 @@ const layerLabel = { source: "source", bronze: "bronze", silver: "silver", gold:
             <p class="mt-2 font-mono text-base font-semibold">{n.id}</p>
             <p class="mt-1 text-sm leading-relaxed text-muted">{m ? m.description : dbt.source.description}</p>
             <dl class="spec mt-4 !gap-y-1 text-[12px]">
-              <dt>Reads</dt><dd class="font-mono text-[11px]">{n.parents.join(", ") || "—"}</dd>
-              <dt>Feeds</dt><dd class="font-mono text-[11px]">{children.join(", ") || "—"}</dd>
+              <dt>Reads</dt><dd class="font-mono text-[12px]">{n.parents.join(", ") || "—"}</dd>
+              <dt>Feeds</dt><dd class="font-mono text-[12px]">{children.join(", ") || "—"}</dd>
             </dl>
             <p class="kicker mt-5">{tests.length} tests</p>
             <ul class="mt-2 space-y-1">
               {tests.map((t) => (
                 <li class="flex items-baseline justify-between gap-3 text-[12px]">
                   <span class="font-mono">{t.column}</span>
-                  <span class="text-right font-mono text-[11px] text-muted">{t.type}{t.detail ? ` · ${t.detail}` : ""}</span>
+                  <span class="text-right font-mono text-[12px] text-muted">{t.type}{t.detail ? ` · ${t.detail}` : ""}</span>
                 </li>
               ))}
             </ul>

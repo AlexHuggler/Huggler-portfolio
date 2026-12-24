@@ -26,8 +26,10 @@
     button.setAttribute("aria-pressed", String(isDark));
     button.querySelector("[data-theme-icon-dark]")?.classList.toggle("hidden", !isDark);
     button.querySelector("[data-theme-icon-light]")?.classList.toggle("hidden", isDark);
-    const meta = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
-    meta.forEach((m) => m.setAttribute("content", isDark ? "#0a0a0c" : "#fafafa"));
+    const bg = getComputedStyle(document.documentElement).getPropertyValue("--color-bg").trim();
+    document
+      .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
+      .forEach((m) => m.setAttribute("content", `rgb(${bg.split(/\s+/).join(", ")})`));
   };
 
   const bind = () => {

@@ -41,26 +41,24 @@ const tabs = [
   title="Dashboards"
   description="Interactive BI-style dashboards built with Apache ECharts: a telecom revenue scenario on the lakehouse's dbt rules, the fraud project's real evaluation set, and the SQL optimizer's real corpus."
 >
-  <section class="relative overflow-hidden border-b border-border">
-    <div class="absolute inset-0 grid-bg pointer-events-none" aria-hidden="true"></div>
-    <div class="container-page relative py-16 md:py-20">
-      <p class="kicker">Dashboards</p>
-      <h1 class="display-2 mt-4 max-w-[22ch]">The BI layer, rebuilt in the open.</h1>
+  <section>
+    <div class="container-page pb-6 pt-14 md:pt-20">
+      <h1 class="display-2 max-w-[16ch]">The BI layer, rebuilt in the open.</h1>
       <p class="lede mt-5">
         The kind of executive dashboards I ship in Power BI and Tableau, rebuilt as
         self-hosted ECharts over the projects' own data. Every chart states its
         source, opens its data table, exports CSV, and expands full screen — and
         each takeaway is computed from the data, not written beside it.
       </p>
-      <ul class="mt-6 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[11px] text-muted">
-        <li class="inline-flex items-center gap-2"><span class="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true"></span>Real = exported from the projects</li>
-        <li class="inline-flex items-center gap-2"><span class="h-1.5 w-1.5 rounded-full bg-accent-2" aria-hidden="true"></span>Scenario = simulated with the projects' rules, labelled</li>
+      <ul class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-muted">
+        <li class="inline-flex items-center gap-2"><span class="h-1 w-2.5 rounded-sm bg-success" aria-hidden="true"></span>Real = exported from the projects</li>
+        <li class="inline-flex items-center gap-2"><span class="h-1 w-2.5 rounded-sm bg-accent-2" aria-hidden="true"></span>Scenario = simulated with the projects' rules, labelled</li>
       </ul>
     </div>
   </section>
 
   <div class="container-page py-10 md:py-12" data-tabs data-tabs-hash>
-    <div class="sticky top-16 z-20 -mx-5 border-b border-border bg-bg/85 px-5 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6">
+    <div class="sticky top-16 z-20 -mx-5 border-b border-border bg-bg/90 px-5 py-3 backdrop-blur-xl sm:-mx-8 sm:px-8">
       <div role="tablist" aria-label="Dashboards" class="segmented max-w-full overflow-x-auto">
         {tabs.map((t, i) => (
           <button
@@ -89,11 +87,10 @@ const tabs = [
       >
         <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div class="max-w-3xl">
-            <p class="kicker">{t.kicker}</p>
             <h2 class="heading-1 mt-2">{t.label}</h2>
             <p class="mt-2 text-sm leading-relaxed text-muted">{t.blurb}</p>
           </div>
-          <a href={t.repo} class="btn btn-sm">Case study <span aria-hidden="true">→</span></a>
+          <a href={t.repo} class="btn btn-sm">Case study</a>
         </header>
         <div class="dash-shell">
           {t.id === "telecom" && <TelecomDashboard client:visible />}
