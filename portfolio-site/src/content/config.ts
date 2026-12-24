@@ -17,8 +17,6 @@ const projects = defineCollection({
     approach: z.string(),
     /** Short capability labels shown as "what this demonstrates". */
     demonstrates: z.array(z.string()).default([]),
-    /** Filename under src/assets/projects/ used as the card preview. */
-    screenshot: z.string().optional(),
     /** The one command that reproduces the headline results. */
     runCommand: z.string(),
     /** Repo-relative docs worth reading, in order. */

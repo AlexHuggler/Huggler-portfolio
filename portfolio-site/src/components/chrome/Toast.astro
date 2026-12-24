@@ -6,7 +6,7 @@
  */
 ---
 
-<div id="toast-region" class="toast-region" role="status" aria-live="polite" transition:persist></div>
+<div id="toast-region" class="toast-region" role="status" aria-live="polite" transition:persist="toast"></div>
 
 <script>
   import { TOAST_EVENT, type ToastDetail } from "../../scripts/toast";
@@ -32,14 +32,14 @@
     @apply pointer-events-none fixed inset-x-0 bottom-5 z-[60] flex justify-center px-4;
   }
   .toast {
-    @apply pointer-events-auto inline-flex items-center gap-2 rounded-full border border-border-strong bg-surface px-4 py-2 text-sm text-fg;
+    @apply pointer-events-auto inline-flex items-center gap-2 rounded-lg border border-border-strong bg-surface px-4 py-2 text-sm text-fg;
     box-shadow: var(--shadow-3), var(--highlight);
     animation: toast-in var(--dur-2) var(--ease-out);
     transition: opacity var(--dur-2) ease, transform var(--dur-2) ease;
   }
   .toast::before {
     content: "";
-    @apply h-1.5 w-1.5 rounded-full bg-accent;
+    @apply h-1 w-2.5 rounded-sm bg-accent;
   }
   .toast[data-tone="success"]::before {
     @apply bg-success;

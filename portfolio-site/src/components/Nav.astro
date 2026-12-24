@@ -3,9 +3,11 @@
  * Primary navigation. Desktop: one row — wordmark, links, search, GitHub,
  * theme. Mobile: wordmark + search + theme + a disclosure menu button
  * (aria-expanded / aria-controls; Esc and navigation close it and return
- * focus). The wordmark carries the site's one persistent gradient mark.
+ * focus). Clear at the top of the page so the scene shows through; solid once
+ * the page scrolls.
  */
 import ThemeToggle from "./ThemeToggle.astro";
+import Mark from "./chrome/Mark.astro";
 import { siteConfig } from "../site.config";
 
 const links = [
@@ -22,14 +24,14 @@ const currentPath = normalize(Astro.url.pathname);
 const isActive = (href: string) => currentPath === href || currentPath.startsWith(`${href}/`);
 ---
 
-<header data-site-header class="site-header sticky top-0 z-40 border-b border-border/80 bg-bg/75 backdrop-blur-xl supports-[backdrop-filter]:bg-bg/65">
+<header data-site-header class="site-header sticky top-0 z-40">
   <nav class="container-page flex h-16 items-center gap-6" aria-label="Primary">
-    <a href="/" class="group mr-auto flex items-center gap-2.5 rounded-md font-display text-[15px] font-semibold tracking-tight lg:mr-0">
-      <span class="wordmark-badge" aria-hidden="true">AH</span>
+    <a href="/" class="mr-auto flex items-center gap-2.5 font-display text-base font-semibold tracking-tight">
+      <Mark class="h-[18px] w-auto" />
       <span>{siteConfig.name}</span>
     </a>
 
-    <ul class="mx-auto hidden items-center gap-1 lg:flex">
+    <ul class="hidden items-center lg:flex">
       {links.map((link) => {
         const active = isActive(link.href);
         return (
@@ -46,11 +48,9 @@ const isActive = (href: string) => currentPath === href || currentPath.startsWit
       })}
     </ul>
 
-    <div class="flex items-center gap-2">
-      <button type="button" data-cmdk-open class="search-trigger" aria-label="Search the site (Command K)">
-        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <span class="hidden md:inline">Search</span>
-        <kbd class="hidden md:inline-flex" aria-hidden="true">⌘K</kbd>
+    <div class="-mr-2.5 flex items-center">
+      <button type="button" data-cmdk-open class="icon-btn" aria-label="Search the site (Command K)" title="Search (⌘K)">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       </button>
       <a
         href={siteConfig.github}
@@ -86,7 +86,6 @@ const isActive = (href: string) => currentPath === href || currentPath.startsWit
             class="mobile-link"
           >
             {link.label}
-            <span aria-hidden="true">→</span>
           </a>
         </li>
       ))}
@@ -130,7 +129,7 @@ const isActive = (href: string) => currentPath === href || currentPath.startsWit
     });
   };
 
-  // Elevate the header once the page scrolls (hairline → soft shadow).
+  // Give the header a solid ground once the page scrolls.
   const bindScroll = () => {
     const header = document.querySelector<HTMLElement>("[data-site-header]");
     if (!header) return;
@@ -147,60 +146,63 @@ const isActive = (href: string) => currentPath === href || currentPath.startsWit
 </script>
 
 <style>
-  .wordmark-badge {
-    @apply inline-flex h-7 w-7 items-center justify-center rounded-lg font-mono text-[11px] font-bold text-white;
-    background: var(--gradient-accent);
-    box-shadow: var(--highlight), 0 4px 12px -4px rgb(var(--color-accent) / 0.5);
-    letter-spacing: -0.02em;
-  }
   .site-header {
-    transition: box-shadow var(--dur-2) ease, border-color var(--dur-2) ease;
+    transition: background-color var(--dur-3) ease;
   }
-  .site-header.is-scrolled {
-    box-shadow: 0 8px 24px -16px rgb(var(--color-shadow) / 0.35);
+  /* A soft ground behind the links while the scene shows through. */
+  .site-header::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -1.5rem;
+    z-index: -1;
+    background: linear-gradient(rgb(var(--color-bg)) 35%, rgb(var(--color-bg) / 0));
+    pointer-events: none;
+    transition: opacity var(--dur-3) ease;
+  }
+  .site-header.is-scrolled,
+  .site-header:has(#mobile-menu:not([hidden])) {
+    background: rgb(var(--color-bg) / 0.92);
+    backdrop-filter: blur(14px);
+  }
+  .site-header.is-scrolled::before {
+    opacity: 0;
   }
   .nav-link {
-    @apply relative inline-flex items-center rounded-md px-3 py-1.5 text-sm text-muted;
-    transition: color var(--dur-2) ease, background-color var(--dur-2) ease;
+    @apply relative inline-flex items-center px-3 py-2 text-[15px] text-fg;
   }
-  .nav-link:hover {
-    @apply bg-surface-2 text-fg;
-  }
-  .nav-link-active {
-    @apply font-medium text-fg;
-  }
-  .nav-link-active::after {
+  .nav-link::after {
     content: "";
     position: absolute;
     left: 0.75rem;
     right: 0.75rem;
-    bottom: -0.95rem;
-    height: 2px;
-    border-radius: 2px;
+    bottom: 0.3rem;
+    height: 3px;
+    border-radius: 1px;
     background: rgb(var(--color-accent));
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--dur-2) var(--ease-out);
   }
-  .search-trigger {
-    @apply inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-sm text-muted;
-    box-shadow: var(--shadow-1), var(--highlight);
-    transition: color var(--dur-2) ease, border-color var(--dur-2) ease;
+  @media (hover: hover) {
+    .nav-link:hover::after {
+      transform: scaleX(1);
+      background: rgb(var(--color-border-strong));
+    }
   }
-  .search-trigger:hover {
-    @apply border-border-strong text-fg;
+  .nav-link-active::after {
+    transform: scaleX(1);
   }
-  .search-trigger kbd {
-    @apply ml-3;
+  @media (prefers-reduced-motion: reduce) {
+    .nav-link::after { transition: none; }
   }
   .mobile-menu {
     @apply border-t border-border bg-bg;
   }
   .mobile-link {
-    @apply flex items-center justify-between rounded-lg px-3 py-3 text-base text-fg;
+    @apply flex items-center rounded-lg px-3 py-3 text-lg text-fg;
   }
   .mobile-link:hover,
   .mobile-link[aria-current="page"] {
     @apply bg-surface-2;
-  }
-  .mobile-link[aria-current="page"] {
-    box-shadow: inset 2px 0 0 rgb(var(--color-accent));
   }
 </style>

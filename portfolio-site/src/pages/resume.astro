@@ -41,7 +41,7 @@ const site = (Astro.site?.toString() ?? siteConfig.url).replace(/\/$/, "");
             <h1 class="display-2 text-[2.5rem] md:text-[3rem]">{siteConfig.name}</h1>
             <p class="resume-tagline mt-2 text-lg text-fg/90">Senior Data Engineer · PySpark · Databricks · Delta Lake · SQL</p>
           </div>
-          <ul class="space-y-1 text-right font-mono text-[12px] text-muted">
+          <ul class="space-y-1 text-right text-sm text-muted">
             <li>{siteConfig.location}</li>
             <li><a class="link no-print-url" href={`mailto:${siteConfig.email}`}>{siteConfig.email}</a></li>
             <li><a class="link no-print-url" href={site}>{site.replace(/^https?:\/\//, "")}</a></li>
@@ -67,7 +67,7 @@ const site = (Astro.site?.toString() ?? siteConfig.url).replace(/\/$/, "");
               <div class="resume-role">
                 <div class="flex flex-wrap items-baseline justify-between gap-x-4">
                   <h3 class="text-base font-semibold tracking-tight">{r.title}</h3>
-                  <p class="font-mono text-[12px] text-muted">{monthLabel(r.start)} – {monthLabel(r.end)}</p>
+                  <p class="text-sm text-muted">{monthLabel(r.start)} – {monthLabel(r.end)}</p>
                 </div>
                 <p class="text-sm text-muted">{r.company} · {r.location}</p>
                 <ul class="mt-3 space-y-2">
@@ -88,7 +88,7 @@ const site = (Astro.site?.toString() ?? siteConfig.url).replace(/\/$/, "");
               </li>
             ))}
           </ul>
-          <p class="mt-3 font-mono text-[11px] text-muted">
+          <p class="mt-3 text-[13px] text-muted">
             Code, CI and measured results: {siteConfig.githubRepo.replace(/^https?:\/\//, "")}
           </p>
         </section>
@@ -210,8 +210,7 @@ const site = (Astro.site?.toString() ?? siteConfig.url).replace(/\/$/, "");
     @apply mt-8;
   }
   .resume-h {
-    @apply mb-4 flex items-center gap-3 font-mono text-[11px] font-medium uppercase text-accent-fg;
-    letter-spacing: 0.16em;
+    @apply mb-4 flex items-center gap-3 text-base font-semibold;
   }
   .resume-h::after {
     content: "";

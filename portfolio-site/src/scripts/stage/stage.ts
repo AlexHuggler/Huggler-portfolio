@@ -1,0 +1,406 @@
+/**
+ * Stage: draws 5,040 bars in one instanced call, plus a shadow pass.
+ *
+ * It knows nothing about the page. director.ts decides which two scenes to
+ * show and how far between them; this file turns that into a picture.
+ */
+import { BAR, BARS, SCENES, VIEWS, buildFormations, type FormationTexture, type SceneName, type StageData } from "./formations";
+import { clamp, lookAt, mix, multiply, normalize, ortho, perspective, smoothstep, type Vec3 } from "./math";
+import { BAR_FRAG, BAR_VERT, FLOOR_FRAG, FLOOR_VERT, SHADOW_FRAG, SHADOW_VERT } from "./shaders";
+
+export type RGB = [number, number, number];
+
+/** Lighting and metal colours, in sRGB 0..1 (converted to linear on upload). */
+export interface Palette {
+  metals: [RGB, RGB, RGB, RGB];
+  sky: RGB;
+  ground: RGB;
+  horizon: RGB;
+  key: RGB;
+  strip: RGB;
+  rim: RGB;
+  fill: RGB;
+  shadow: RGB;
+  /** Brightness of each light above, and how dark the floor shadow is. */
+  level: Record<"sky" | "ground" | "horizon" | "key" | "strip" | "rim" | "fill" | "shadow", number>;
+}
+
+/** Where a scene sits in the viewport, as fractions of its size. */
+export interface Frame {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Fade in between the first two points, and out between the last two. */
+  mask: [number, number, number, number];
+}
+
+export interface Shot {
+  a: SceneName;
+  b: SceneName;
+  t: number;
+  /** Seconds on the ambient clock. */
+  time: number;
+  /** Pointer in clip space, and how strongly it acts (0..1). */
+  pointer: [number, number, number];
+  /** Extra camera turn in degrees. */
+  yaw: number;
+  pitch: number;
+  frameA: Frame;
+  frameB: Frame;
+}
+
+/** What the director needs from a stage, wherever it runs. */
+export interface Renderer {
+  readonly width: number;
+  readonly height: number;
+  /** False where drawing is too slow for motion and only stills make sense. */
+  motion: boolean;
+  setPalette(p: Palette): void;
+  /** CSS size and pixel ratio. */
+  resize(width: number, height: number, ratio: number): void;
+  draw(s: Shot): void | Promise<void>;
+}
+
+export function context(canvas: HTMLCanvasElement | OffscreenCanvas): WebGL2RenderingContext {
+  const gl = (canvas as HTMLCanvasElement).getContext("webgl2", {
+    alpha: true,
+    antialias: true,
+    premultipliedAlpha: true,
+    powerPreference: "high-performance",
+  });
+  if (!gl) throw new Error("WebGL 2 is not available");
+  return gl;
+}
+
+const FOV = 26;
+const SHADOW = 2048;
+const rad = (d: number) => (d * Math.PI) / 180;
+const linear = (c: RGB, k = 1): RGB => c.map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4) * k) as RGB;
+
+/** Floor height, shadow strength and softness per scene; strength 0 = no floor. */
+const FLOORS: Record<SceneName, [number, number, number]> = {
+  tower: [-9, 0, 0.004],
+  three: [-3.2, 0.8, 0.014],
+  forecasts: [-3.2, 0.7, 0.012],
+  field: [-0.09, 0, 0.004],
+  wall: [-9.4, 0.55, 0.02],
+  tiers: [-4.55, 0.85, 0.02],
+  code: [-9.4, 0.0, 0.02],
+  finish: [-9, 0, 0.004],
+  tests: [-7.95, 0.8, 0.02],
+};
+/** Height range over which a scene dissolves into the page at the bottom. */
+const DISSOLVE: Partial<Record<SceneName, [number, number]>> = { tower: [-8.6, -4.6], finish: [-8.8, -5.2] };
+
+export class Stage implements Renderer {
+  private gl: WebGL2RenderingContext;
+  private bars: WebGLProgram;
+  private shadow: WebGLProgram;
+  private floor: WebGLProgram;
+  private u = new Map<WebGLProgram, Map<string, WebGLUniformLocation>>();
+  private vao: WebGLVertexArrayObject;
+  private floorVao: WebGLVertexArrayObject;
+  private count = 0;
+  private rows: number;
+  private depth: WebGLTexture;
+  private target: WebGLFramebuffer;
+  private palette: Palette;
+  width = 1;
+  height = 1;
+  motion = true;
+
+  /** Compile the shaders off the main thread where the browser can, then build. */
+  static async create(gl: WebGL2RenderingContext, data: StageData, palette: Palette): Promise<Stage> {
+    const programs = [
+      [BAR_VERT, BAR_FRAG],
+      [SHADOW_VERT, SHADOW_FRAG],
+      [FLOOR_VERT, FLOOR_FRAG],
+    ].map(([vert, frag]) => compile(gl, vert, frag));
+    const parallel = gl.getExtension("KHR_parallel_shader_compile");
+    if (parallel) {
+      const busy = () => programs.some((p) => !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR));
+      while (busy() && !gl.isContextLost()) await new Promise((r) => setTimeout(r, 16));
+    }
+    for (const p of programs) {
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || "shaders failed to link");
+    }
+    return new Stage(gl, programs, await buildFormations(data), palette);
+  }
+
+  private constructor(gl: WebGL2RenderingContext, programs: WebGLProgram[], f: FormationTexture, palette: Palette) {
+    this.gl = gl;
+    this.palette = palette;
+    [this.bars, this.shadow, this.floor] = programs;
+
+    this.vao = this.mesh(bar());
+    this.floorVao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.floorVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+
+    this.rows = f.rows;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, f.width, f.height, 0, gl.RGBA, gl.FLOAT, f.data);
+    this.filter(gl.NEAREST);
+
+    gl.activeTexture(gl.TEXTURE1);
+    this.depth = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, this.depth);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SHADOW, SHADOW, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    this.filter(gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    this.target = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.depth, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.clearColor(0, 0, 0, 0);
+  }
+
+  setPalette(p: Palette) {
+    this.palette = p;
+  }
+
+  /** CSS size and pixel ratio. Setting a canvas's size clears it, so only on change. */
+  resize(width: number, height: number, ratio: number) {
+    this.width = width;
+    this.height = height;
+    const w = Math.max(1, Math.round(width * ratio));
+    const h = Math.max(1, Math.round(height * ratio));
+    if (this.gl.canvas.width !== w || this.gl.canvas.height !== h) {
+      this.gl.canvas.width = w;
+      this.gl.canvas.height = h;
+    }
+  }
+
+  draw(s: Shot) {
+    const { gl } = this;
+    const [ia, ib] = [SCENES.indexOf(s.a), SCENES.indexOf(s.b)];
+    const t = ia === ib ? 0 : clamp(s.t);
+    const e = smoothstep(0, 1, t);
+    const aspect = this.width / this.height;
+    const A = this.view(s.a, s.frameA, aspect);
+    const B = this.view(s.b, s.frameB, aspect);
+    const m = (k: "az" | "el" | "dist" | "ox" | "oy" | "r") => mix(A[k], B[k], e);
+    const target = A.target.map((v, i) => mix(v, B.target[i], e)) as Vec3;
+    // Pull back a little mid-flight so the crossing has room.
+    const dist = m("dist") * (1 + 0.1 * Math.sin(Math.PI * t));
+    const az = rad(m("az") + s.yaw);
+    const el = rad(clamp(m("el") + s.pitch, 2, 80));
+    const eye: Vec3 = [
+      target[0] + dist * Math.cos(el) * Math.sin(az),
+      target[1] + dist * Math.sin(el),
+      target[2] + dist * Math.cos(el) * Math.cos(az),
+    ];
+    const cam = multiply(perspective(rad(FOV), aspect, dist * 0.1, dist * 4, m("ox"), m("oy")), lookAt(eye, target));
+
+    // The key light turns with the camera, like a studio on a turntable.
+    const r = m("r");
+    const k = normalize([-0.34, 0.86, 0.38]);
+    const toKey: Vec3 = [k[0] * Math.cos(az) + k[2] * Math.sin(az), k[1], -k[0] * Math.sin(az) + k[2] * Math.cos(az)];
+    const sunEye = target.map((v, i) => v + toKey[i] * r * 2) as Vec3;
+    const sun = multiply(ortho(r, r * 0.2, r * 4), lookAt(sunEye, target));
+
+    const place = (p: WebGLProgram) => {
+      gl.uniform1i(this.loc(p, "uData"), 0);
+      gl.uniform1i(this.loc(p, "uA"), ia);
+      gl.uniform1i(this.loc(p, "uB"), ib);
+      gl.uniform1i(this.loc(p, "uRows"), this.rows);
+      gl.uniform1f(this.loc(p, "uT"), t);
+      gl.uniform1f(this.loc(p, "uTime"), s.time);
+      gl.uniform1f(this.loc(p, "uAspect"), aspect);
+      gl.uniform4f(this.loc(p, "uPointer"), s.pointer[0] * aspect, s.pointer[1], s.pointer[2], 0.46);
+      gl.uniformMatrix4fv(this.loc(p, "uCam"), false, cam);
+      gl.uniformMatrix4fv(this.loc(p, "uSun"), false, sun);
+    };
+
+    // 1. Shadows
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
+    gl.viewport(0, 0, SHADOW, SHADOW);
+    gl.depthMask(true);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.disable(gl.BLEND);
+    gl.useProgram(this.shadow);
+    place(this.shadow);
+    gl.bindVertexArray(this.vao);
+    gl.drawElementsInstanced(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0, BARS);
+
+    // 2. Bars
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.gl.canvas.width, this.gl.canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const p = this.palette;
+    // Words keep their clear space while bars change sides: room for the text
+    // that is arriving closes early, room for the text that is leaving opens late.
+    const [early, late] = [smoothstep(0, 0.6, t), smoothstep(0.4, 1, t)];
+    const mask = s.frameA.mask.map((v, i) => {
+      const next = s.frameB.mask[i];
+      const closing = i < 2 ? next > v : next < v;
+      return mix(v, next, closing ? early : late);
+    });
+    gl.useProgram(this.bars);
+    place(this.bars);
+    gl.uniform1i(this.loc(this.bars, "uShadow"), 1);
+    gl.uniform3fv(this.loc(this.bars, "uEye"), eye);
+    gl.uniform2f(this.loc(this.bars, "uTurn"), Math.cos(az), Math.sin(az));
+    gl.uniform3fv(this.loc(this.bars, "uMetal"), p.metals.flatMap((c) => linear(c)));
+    gl.uniform3fv(this.loc(this.bars, "uSky"), linear(p.sky, p.level.sky));
+    gl.uniform3fv(this.loc(this.bars, "uGround"), linear(p.ground, p.level.ground));
+    gl.uniform3fv(this.loc(this.bars, "uHorizon"), linear(p.horizon, p.level.horizon));
+    gl.uniform3fv(this.loc(this.bars, "uKey"), linear(p.key, p.level.key));
+    gl.uniform3fv(this.loc(this.bars, "uStrip"), linear(p.strip, p.level.strip));
+    gl.uniform3fv(this.loc(this.bars, "uRim"), linear(p.rim, p.level.rim));
+    gl.uniform3fv(this.loc(this.bars, "uFill"), linear(p.fill, p.level.fill));
+    const [da, db] = [DISSOLVE[s.a] ?? [-60, -50], DISSOLVE[s.b] ?? [-60, -50]];
+    gl.uniform4f(this.loc(this.bars, "uFade"), dist * 1.12, dist * 2.1, mix(da[0], db[0], e), mix(da[1], db[1], e));
+    gl.uniform4fv(this.loc(this.bars, "uMask"), mask);
+    gl.uniform1f(this.loc(this.bars, "uWide"), this.gl.canvas.width);
+    gl.drawElementsInstanced(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0, BARS);
+
+    // 3. Shadow on the floor
+    const [fa, fb] = [FLOORS[s.a], FLOORS[s.b]];
+    const strength = mix(fa[1], fb[1], e);
+    if (strength > 0.01) {
+      // Slide the floor only between scenes that both have one.
+      const y = fa[1] === 0 ? fb[0] : fb[1] === 0 ? fa[0] : mix(fa[0], fb[0], e);
+      gl.useProgram(this.floor);
+      gl.uniform1i(this.loc(this.floor, "uShadow"), 1);
+      gl.uniformMatrix4fv(this.loc(this.floor, "uCam"), false, cam);
+      gl.uniformMatrix4fv(this.loc(this.floor, "uSun"), false, sun);
+      gl.uniform4f(this.loc(this.floor, "uFloor"), y, strength * p.level.shadow, r * 1.6, mix(fa[2], fb[2], e));
+      gl.uniform3fv(this.loc(this.floor, "uShadowColor"), p.shadow);
+      gl.uniform4fv(this.loc(this.floor, "uMask"), mask);
+      gl.uniform1f(this.loc(this.floor, "uWide"), this.gl.canvas.width);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.CULL_FACE);
+      gl.depthMask(false);
+      gl.bindVertexArray(this.floorVao);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.enable(gl.CULL_FACE);
+      gl.depthMask(true);
+    }
+  }
+
+  /** Fit a scene into its frame: distance from size, offset from position. */
+  private view(name: SceneName, f: Frame, aspect: number) {
+    const v = VIEWS[name];
+    const half = Math.tan(rad(FOV) / 2);
+    const dist = Math.max(v.h / (2 * half * f.h), v.w / (2 * half * aspect * f.w));
+    return { ...v, dist, ox: f.x * 2 - 1, oy: 1 - f.y * 2 };
+  }
+
+  private loc(p: WebGLProgram, name: string) {
+    let m = this.u.get(p);
+    if (!m) this.u.set(p, (m = new Map()));
+    let l = m.get(name);
+    if (!l) {
+      l = this.gl.getUniformLocation(p, name) as WebGLUniformLocation;
+      m.set(name, l);
+    }
+    return l;
+  }
+
+  private filter(f: number) {
+    const { gl } = this;
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, f);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  }
+
+  private mesh({ vertices, indices }: { vertices: Float32Array; indices: Uint16Array }) {
+    const { gl } = this;
+    const vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    this.count = indices.length;
+    return vao;
+  }
+}
+
+function compile(gl: WebGL2RenderingContext, vert: string, frag: string): WebGLProgram {
+  const p = gl.createProgram()!;
+  for (const [type, src] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]] as const) {
+    const sh = gl.createShader(type)!;
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    gl.attachShader(p, sh);
+  }
+  gl.linkProgram(p);
+  return p;
+}
+
+/** A box with bevelled edges: 6 faces, 12 edge strips, 8 corners, 44 triangles. */
+function bar() {
+  const c = 0.014;
+  const half = BAR.map((d) => d / 2) as Vec3;
+  const verts: number[] = [];
+  const idx: number[] = [];
+  const poly = (pts: Vec3[], n: Vec3) => {
+    const nn = normalize(n);
+    const [a, b, d] = pts;
+    const e1 = b.map((v, i) => v - a[i]);
+    const e2 = d.map((v, i) => v - a[i]);
+    const face = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    if (face[0] * nn[0] + face[1] * nn[1] + face[2] * nn[2] < 0) pts.reverse();
+    const base = verts.length / 6;
+    for (const p of pts) verts.push(...p, ...nn);
+    for (let i = 1; i < pts.length - 1; i++) idx.push(base, base + i, base + i + 1);
+  };
+  const axis = (i: number, v: number): Vec3 => [0, 1, 2].map((k) => (k === i ? v : 0)) as Vec3;
+  for (let i = 0; i < 3; i++) {
+    const [j, k] = [(i + 1) % 3, (i + 2) % 3];
+    const at = (s: number, a: number, b: number): Vec3 => {
+      const p: Vec3 = [0, 0, 0];
+      p[i] = s;
+      p[j] = a;
+      p[k] = b;
+      return p;
+    };
+    const [hi, hj, hk] = [half[i], half[j] - c, half[k] - c];
+    for (const s of [-1, 1]) {
+      poly([at(s * hi, -hj, -hk), at(s * hi, hj, -hk), at(s * hi, hj, hk), at(s * hi, -hj, hk)], axis(i, s));
+      // The edge shared by faces i and j, running along k.
+      for (const u of [-1, 1]) {
+        const n = axis(i, s);
+        n[j] = u;
+        poly(
+          [
+            at(s * hi, u * hj, -hk),
+            at(s * hi, u * hj, hk),
+            at(s * (hi - c), u * half[j], hk),
+            at(s * (hi - c), u * half[j], -hk),
+          ],
+          n,
+        );
+      }
+    }
+  }
+  for (const x of [-1, 1])
+    for (const y of [-1, 1])
+      for (const z of [-1, 1]) {
+        const [a, b, d] = half;
+        poly(
+          [
+            [x * a, y * (b - c), z * (d - c)],
+            [x * (a - c), y * b, z * (d - c)],
+            [x * (a - c), y * (b - c), z * d],
+          ],
+          [x, y, z],
+        );
+      }
+  return { vertices: new Float32Array(verts), indices: new Uint16Array(idx) };
+}

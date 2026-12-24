@@ -6,8 +6,8 @@ import { siteConfig } from "../site.config";
 import { ClientRouter } from "astro:transitions";
 import CommandPalette from "../components/chrome/CommandPalette.astro";
 import Toast from "../components/chrome/Toast.astro";
-import interWoff2 from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
-import groteskWoff2 from "@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url";
+import { stageData } from "../data/stage";
+import archivoWoff2 from "@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2?url";
 
 interface Props {
   title: string;
@@ -44,10 +44,9 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN as
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0a0a0c" media="(prefers-color-scheme: dark)" />
-    <link rel="preload" href={interWoff2} as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href={groteskWoff2} as="font" type="font/woff2" crossorigin />
+    <meta name="theme-color" content="#e7ebe9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1c1e" media="(prefers-color-scheme: dark)" />
+    <link rel="preload" href={archivoWoff2} as="font" type="font/woff2" crossorigin />
     <link rel="canonical" href={ogUrl} />
     <meta name="generator" content={Astro.generator} />
     <title>{fullTitle}</title>
@@ -69,6 +68,23 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN as
       />
     )}
     <ClientRouter />
+    <script is:inline>
+      // Decide before first paint whether this browser gets the 3D stage, so
+      // the layout never shifts later. scripts/stage/director.ts takes over.
+      (() => {
+        const stage = () => {
+          const root = document.documentElement;
+          if (root.dataset.stage) return;
+          const lite = navigator.connection && navigator.connection.saveData;
+          root.dataset.stage = "WebGL2RenderingContext" in window && !lite ? "wait" : "off";
+        };
+        stage();
+        let was = "";
+        document.addEventListener("astro:before-swap", () => (was = document.documentElement.dataset.stage));
+        document.addEventListener("astro:after-swap", () => (document.documentElement.dataset.stage = was));
+      })();
+    </script>
+    <noscript><style is:inline>.beat { min-height: 0 !important; padding-block: 3rem !important; } .stage-toggle { display: none !important; }</style></noscript>
     <script is:inline>
       // Theme bootstrap — runs before paint to avoid flash. Stored choice
       // wins; otherwise follow the system preference. Re-applied after every
@@ -108,6 +124,8 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN as
       Skip to content
     </a>
     <Nav />
+    <div id="stage" aria-hidden="true" transition:persist="stage" transition:animate="none"><canvas></canvas></div>
+    <script is:inline type="application/json" id="stage-data" set:html={JSON.stringify(stageData)} />
     <main id="main-content" class="flex-1 w-full" tabindex="-1">
       <slot />
     </main>
@@ -116,7 +134,7 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN as
     <Toast />
     <script>
       import "../scripts/motion";
-      import "../scripts/reveal";
+      import "../scripts/stage/director";
       import "../scripts/copy";
       import "../scripts/tabs";
     </script>

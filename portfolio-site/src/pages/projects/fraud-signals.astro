@@ -1,10 +1,12 @@
 ---
+import { Image } from "astro:assets";
 import CaseStudyLayout from "../../layouts/CaseStudyLayout.astro";
 import TerminalFrame from "../../components/shared/TerminalFrame.astro";
 import FeedReplay from "../../components/fraud/FeedReplay.tsx";
 import DetectorCards from "../../components/fraud/DetectorCards.astro";
 import ThresholdExplorer from "../../components/fraud/ThresholdExplorer.tsx";
 import transcript from "../../data/measurements/fraud-signals.txt?raw";
+import opsDashboard from "../../assets/projects/fraud-dashboard.png";
 import { detectors, feed } from "../../data/artifacts";
 import { measuredLabel } from "../../data/measured";
 
@@ -25,7 +27,6 @@ const stack = [
 
 <CaseStudyLayout
   slug="fraud-signals"
-  eyebrow="Project 01 · Streaming fraud detection"
   heroDescription={`Kafka → Spark Structured Streaming → Delta, plus three fraud detectors scored against ground truth: every one of the ${d.events.toLocaleString("en-US")} synthetic events carries its true label, so detector quality is measured rather than asserted.`}
   heroLinks={[
     { href: "#feed", label: "Replay the stream" },
@@ -40,15 +41,14 @@ const stack = [
 >
   <TerminalFrame
     slot="hero-visual"
-    class="mt-10 max-w-4xl"
+    class="mt-5"
     command="make eval"
     output={evalOutput}
     caption={`Captured by scripts/measure.py · ${measuredLabel()} · seed ${d.seed}, ${d.accounts.toLocaleString("en-US")} accounts, ${d.ratePerSec} ev/s × ${d.durationSec} s`}
   />
 
   <section id="feed" class="cs-section" aria-labelledby="feed-title">
-    <p class="kicker">Event replay</p>
-    <h2 id="feed-title" class="heading-1 mt-3">The labeled stream, event by event</h2>
+    <h2 id="feed-title" class="heading-1">The labeled stream, event by event</h2>
     <p class="mt-3 max-w-[68ch] leading-relaxed text-muted">
       A {feed.events.length}-event slice of the real evaluation stream in producer order. Each row
       shows the ground-truth label next to what the detectors did. About
@@ -59,11 +59,23 @@ const stack = [
     <div class="mt-8">
       <FeedReplay client:visible />
     </div>
+    <figure class="mt-12">
+      <Image
+        src={opsDashboard}
+        alt="Fraud Signals Streamlit dashboard: event count, accounts, events per second and mean amount; events over time; anomalies by kind; and the top accounts by anomaly score"
+        widths={[640, 960, 1440, 1920]}
+        sizes="(min-width: 1360px) 1040px, (min-width: 1024px) 72vw, 92vw"
+        class="h-auto w-full rounded-lg border border-border"
+      />
+      <figcaption class="mt-3 max-w-[68ch] text-sm leading-relaxed text-muted">
+        The project's own operator dashboard, in Streamlit. This is a separate synthetic run, so its
+        counts differ from the evaluation set's.
+      </figcaption>
+    </figure>
   </section>
 
   <section id="detectors" class="cs-section" aria-labelledby="detectors-title">
-    <p class="kicker">Detectors</p>
-    <h2 id="detectors-title" class="heading-1 mt-3">Three rules, scored against the truth</h2>
+    <h2 id="detectors-title" class="heading-1">Three rules, scored against the truth</h2>
     <p class="mt-3 max-w-[68ch] leading-relaxed text-muted">
       Precision, recall and F1 are account-level: a pattern counts as caught when the
       detector flags any event on an account that truly carries it. The source is the
@@ -75,8 +87,7 @@ const stack = [
   </section>
 
   <section id="thresholds" class="cs-section" aria-labelledby="thresholds-title">
-    <p class="kicker">Threshold explorer</p>
-    <h2 id="thresholds-title" class="heading-1 mt-3">Calibration, not a new model</h2>
+    <h2 id="thresholds-title" class="heading-1">Calibration, not a new model</h2>
     <p class="mt-3 max-w-[68ch] leading-relaxed text-muted">
       The velocity rule's low precision is a threshold problem. Re-running the detector
       at every threshold on the same labeled set shows where precision and recall cross —

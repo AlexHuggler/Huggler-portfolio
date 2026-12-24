@@ -26,22 +26,28 @@ can compose alpha (`rgb(var(--color-accent) / 0.4)`).
   Diagrams (`diagrams/ArchitectureDiagram.astro`) are SVG styled with token
   classes. `npm run validate` fails the build on a hex or `rgba(` in
   components, pages or layouts (`viz/theme.ts` fallbacks excepted).
-- The signature identity is the **blue → cyan gradient**
-  (`--gradient-accent`). It appears on the nav wordmark plus **one** hero
-  element per page, and in the favicon and OG image. Nowhere else.
+- The palette comes from the metals the 3D scene is built from: brushed
+  silver ground in light mode, deep petrol in dark, and **verdigris** (the
+  patina on bronze) for links and controls. Bronze, silver and gold belong to
+  the scene, the medallion tiers and the bar markers. There are no brand
+  gradients, glows, grids or grain; don't bring them back.
+- The mark is three bars, the top one not lined up yet
+  (`components/chrome/Mark.astro`, same drawing in `public/favicon.svg`).
 - `accent` is for fills/buttons; `accent-fg` is for text and links (it holds
   contrast on the page background). Don't swap them.
 
-### Token groups added in 0.2.0
+### Token groups
 
 | Group | Tokens | Use |
 | --- | --- | --- |
 | Type scale | `--step--1` … `--step-5` (fluid `clamp`) | `display-1/2`, `heading-1/2`, `lede`; Tailwind `text-step-*` |
-| Elevation | `--shadow-1..3` (tinted by `--color-shadow`) | cards at rest, hover, dialogs |
+| Elevation | `--shadow-2`, `--shadow-3` (tinted by `--color-shadow`) | only things that float: menus, toasts, dialogs. Cards are flat plates with a hairline edge |
 | Motion | `--ease-out`, `--dur-1..3` | every transition; motion transitions are dropped under reduced motion |
-| Tiers | `--tier-bronze/silver/gold` | medallion layers only |
-| Secondary accent text | `--color-accent-2-fg` | cyan text that holds contrast |
-| Solid fill for white text | `--color-accent-solid` | primary buttons, skip link (white holds 5.2:1 in both modes) |
+| Tiers | `--tier-bronze/silver/gold` | medallion layers only, as text and marks |
+| Metals and lights | `--metal-raw/bronze/silver/gold`, `--light-*`, `--light-levels` | the 3D stage reads these at runtime; `.key` and the bar markers use the metals |
+| Second accent text | `--color-accent-2-fg` | bronze text that holds contrast |
+| Solid fill for white text | `--color-accent-solid` | primary buttons, skip link (white holds 5.5:1 in both modes) |
+| Corners | Tailwind `rounded-*` (1–8px, overridden in `tailwind.config.mjs`) | tight, like cut metal; `rounded-full` only for real circles |
 | Amber as small text | `--color-warn-fg` | stub chips, warn severity, caveats (`--color-warn` stays for fills) |
 | Code | `--shiki-*` | Shiki CSS-variables theme (set in `astro.config.mjs`) |
 
@@ -57,17 +63,59 @@ reused as chart series.
 
 ## Typography
 
-- **Space Grotesk Variable** — display (h1–h3, wordmark, section headers).
-- **Inter Variable** — body.
-- **JetBrains Mono Variable** — code, kickers, chips, stat values, labels.
-All via `@fontsource-variable/*`, imported at the top of `global.css`.
+One family, two widths, plus one for code. All via `@fontsource-variable/*`,
+imported at the top of `global.css`.
+
+- **Archivo Variable** — everything. Headings use the wide cut
+  (`font-stretch: var(--wide)`, weight 500–600, tight tracking); text you read
+  is set at normal width.
+- **JetBrains Mono Variable** — code, commands, identifiers and terminal
+  output only. Never for labels, captions or figures.
+- Sentence case everywhere. No all-caps labels above headings, no numbered
+  section markers unless the content is a real sequence, no decorative arrows.
+
+## The 3D stage
+
+One WebGL2 canvas (`#stage` in `BaseLayout.astro`) draws 5,040 metal bars and
+survives page navigation, so the bars carry over from page to page. No 3D
+library; the whole thing is `src/scripts/stage/`:
+
+| File | Job |
+| --- | --- |
+| `formations.ts` | where every bar stands in each scene (`SCENES`) and the camera (`VIEWS`) |
+| `shaders.ts` | placement, movement between scenes, lighting, shadows |
+| `stage.ts` | the renderer |
+| `open.ts`, `worker.ts` | how the renderer starts: on the page with a graphics chip, in a worker (stills only) without one |
+| `director.ts` | connects scroll, pointer, theme and page changes to the renderer |
+
+Rules:
+
+- **Every scene is a unit chart.** The counts come from `src/data/stage.ts`,
+  which reads `experience.ts`, `measured.json` and the SQL corpus; its `keys`
+  hold the captions. Each scene is shown with its key ("one bar is …"). A bar
+  count that isn't a real count, or a scene without a key, breaks the promise
+  the home page makes.
+- **To use a scene**, put `data-scene` (and `data-side`, the side the words are
+  on) on an element, or use `home/Beat.astro` / `shared/PageHeader.astro`.
+  Several on a page make a scroll story; one holds still. `data-cue` previews
+  a scene on hover or focus.
+- **Layers.** `.act` is transparent and plays in front of the stage; `.sheet`
+  is opaque and slides over it. Below 900px the scene takes the top half and
+  the text scrolls underneath, so the two never overlap.
+- **Motion.** Bars move only while the reader scrolls, points or changes page.
+  The one looping motion is the opening tower; wherever it plays, include
+  `shared/StageToggle.astro`. Reduced motion, slow machines and machines
+  without a graphics chip get one still per scene behind a short fade.
+- **It is an extra.** It loads after the page, when the browser is idle, and
+  not at all under Save-Data. Without WebGL2 every page still reads complete.
+- Colours and light levels are tokens, so a theme switch re-lights the scene.
 
 ## Charts
 
 Categorical series colors are the `--viz-series-1..6` tokens, validated per
 mode with the dataviz six-checks validator (CVD separation, lightness band,
-chroma floor, contrast) against the actual card surfaces (#111114 dark,
-#ffffff light). If you change any series color, re-validate BOTH modes and
+chroma floor, contrast) against the actual card surfaces (#10272a dark,
+#f4f6f5 light). If you change any series color, re-validate BOTH modes and
 keep the slot order — the ordering is the CVD-safety mechanism.
 
 All charts go through `viz/EChart.tsx` (tree-shaken ECharts): it provides
@@ -118,8 +166,8 @@ more series, text in text tokens rather than series colours.
 
 Skip link, `:focus-visible` outlines, `aria-current` nav state,
 "opens in new tab" labels, `prefers-reduced-motion` honored in both CSS and
-React (`useReducedMotion`), hidden table fallback for every chart, and the
-static HeroPipeline diagram as the reduced-motion experience.
+React (`useReducedMotion`), hidden table fallback for every chart, and still
+scenes (or none) from the 3D stage when motion is reduced.
 
 Since 0.2.0 also: one motion policy (`scripts/motion.ts` + `[data-motion]`,
 `hooks/usePausable.ts`) that pauses off-screen, in hidden tabs and on user
@@ -130,9 +178,11 @@ every few seconds.
 
 ## Regenerating brand assets
 
-- OG image: `node portfolio-site/scripts/generate-og.mjs`
-- Favicon PNG set: `node portfolio-site/scripts/generate-icons.mjs`
-Both render from the token palette; regenerate after any token change.
+- OG image: `node portfolio-site/scripts/generate-og.mjs`, with
+  `npm run preview` running. It photographs the home page.
+- Favicon PNG set: `node portfolio-site/scripts/generate-icons.mjs`, from
+  `public/favicon.svg`.
+Regenerate both after any token change.
 
 ## Companion skill
 

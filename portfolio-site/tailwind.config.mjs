@@ -38,13 +38,11 @@ export default {
         gold: token("--tier-gold"),
       },
       fontFamily: {
-        sans: ["Inter Variable", "Inter", "ui-sans-serif", "system-ui", "sans-serif"],
+        sans: ["Archivo Variable", "Archivo", "ui-sans-serif", "system-ui", "sans-serif"],
+        // Same family, set wide. Use it for figures and short display lines.
         display: [
-          "Space Grotesk Variable",
-          "Space Grotesk",
-          "Inter Variable",
-          "ui-sans-serif",
-          "sans-serif",
+          ["Archivo Variable", "Archivo", "ui-sans-serif", "system-ui", "sans-serif"],
+          { fontVariationSettings: '"wdth" 116' },
         ],
         mono: [
           "JetBrains Mono Variable",
@@ -63,6 +61,16 @@ export default {
         "step-4": "var(--step-4)",
         "step-5": "var(--step-5)",
       },
+      // Tight corners everywhere, to match the bevel on the bars.
+      borderRadius: {
+        sm: "1px",
+        DEFAULT: "2px",
+        md: "2px",
+        lg: "3px",
+        xl: "4px",
+        "2xl": "6px",
+        "3xl": "8px",
+      },
       boxShadow: {
         1: "var(--shadow-1), var(--highlight)",
         2: "var(--shadow-2), var(--highlight)",
@@ -73,8 +81,8 @@ export default {
       },
       maxWidth: {
         prose: "768px",
-        page: "1200px",
-        wide: "1320px",
+        page: "1360px",
+        wide: "1440px",
       },
       typography: {
         DEFAULT: {

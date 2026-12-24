@@ -35,7 +35,7 @@ const isPath = (f?: string) =>
           <h3 id={`lane-${project}-${lane.id}`} class="text-[15px] font-semibold tracking-tight">{lane.title}</h3>
           <span class="status-chip" data-status={lane.status}>{statusLabel[lane.status]}</span>
         </div>
-        <p class="font-mono text-[11px] text-muted">{lane.note}</p>
+        <p class="text-[13px] text-muted">{lane.note}</p>
       </header>
       <ol class="arch-flow">
         {lane.nodes.map((n) => (
@@ -53,13 +53,13 @@ const isPath = (f?: string) =>
                   href={`${blobBase}/${n.file.replace(/\/$/, "")}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="mt-2 inline-block max-w-full truncate font-mono text-[10.5px] text-accent-fg hover:underline"
+                  class="mt-2 inline-block max-w-full truncate font-mono text-[12px] text-accent-fg hover:underline"
                   title={n.file}
                 >
                   {n.file.replace(/\/$/, "").split("/").pop()}{n.file.endsWith("/") ? "/" : ""}<span class="sr-only"> — {n.file} (opens in new tab)</span>
                 </a>
               ) : (
-                <p class="mt-2 truncate font-mono text-[10.5px] text-muted">{n.file}</p>
+                <p class="mt-2 truncate font-mono text-[12px] text-muted">{n.file}</p>
               )
             )}
           </li>
