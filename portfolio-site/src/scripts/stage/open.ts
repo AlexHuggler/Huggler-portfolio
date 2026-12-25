@@ -45,6 +45,7 @@ class Remote implements Renderer {
   width = 1;
   height = 1;
   readonly motion = false;
+  readonly tallies = {};
   private n = 0;
   private drawing = new Map<number, () => void>();
 

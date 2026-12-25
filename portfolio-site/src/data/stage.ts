@@ -7,7 +7,7 @@ import corpus from "./sqlopt/corpus.json";
 import { roles } from "./experience";
 import { evaluation } from "./measured";
 import { capitalize, inWords } from "../lib/words";
-import { BARS, type CodeLine, type StageData } from "../scripts/stage/formations";
+import { BARS, type CodeLine, type SceneName, type StageData } from "../scripts/stage/formations";
 
 /** A career figure as the résumé record words it. */
 function worded(role: string, label: string): string {
@@ -73,8 +73,10 @@ export const stageData: StageData = {
   figures: {
     money: { text: money, bars: saved },
     accounts: { text: worded("att-fraud", "anomalous accounts surfaced"), bars: surfaced },
-    hours: { text: String(hours), bars: hours },
+    yours: { text: "$???K", bars: saved },
   },
+  hours,
+  workday: 8,
   code,
 };
 
@@ -103,11 +105,25 @@ export const keys = {
   }`,
   finish: `The same ${n(BARS)} bars you started with, all in place.`,
   money: `${saved} bars. Each one is $1,000.`,
-  accounts: "Each bar in the number is one flagged account. The flat ones stand for everyone else, and aren't to scale.",
-  hours: `${hours} bars, one for every hour.`,
+  crowd: "Every plate stands for an account. In real life there are far more.",
+  accounts: `${stageData.figures.accounts.text} accounts flagged. Each one is a bar. The flat plates are everyone else, and aren't to scale.`,
+  days: `${hours} hours of manual work. One bar is one hour, and one stack is an eight-hour day.`,
+  yours: "The same bars as the first number. The question marks are waiting for yours.",
 };
 /** Scenes a page can show: the ones with a key. */
 export type KeyedScene = keyof typeof keys;
+
+/**
+ * The pace of the home page's story: how far you scroll before a scene starts
+ * to form, and while it forms, in window heights.
+ */
+export const pace = {
+  crowd: [0, 0.62],
+  found: [0.3, 0.66],
+  accounts: [0.1, 0.52],
+  days: [0.36, 0.62],
+  free: [0.24, 0.56],
+} satisfies Partial<Record<SceneName, [wait: number, move: number]>>;
 
 /** Which scene belongs to which project. */
 export const projectScene = {

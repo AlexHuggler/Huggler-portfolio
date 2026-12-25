@@ -1,4 +1,7 @@
 /** GLSL for the stage. WebGL 2, no libraries. */
+import { SWEEP } from "./formations";
+
+const float = (n: number) => n.toFixed(1);
 
 /**
  * Shared by the colour and shadow passes: works out where a bar is.
@@ -6,14 +9,18 @@
  * Scene 0 (the tower) is computed here from the clock: bars fall out of a
  * loose cloud, line up, and join a stack that sinks as it grows. Every other
  * scene is read from the data texture built in formations.ts. Between two
- * scenes each bar leaves on its own beat, arcs across and settles.
+ * scenes each bar leaves on its own beat, arcs across and settles, unless the
+ * move means something: the home page's story has a move of its own for each
+ * thing that happens in it (uMove, see MOVES in stage.ts).
  */
 const PLACE = /* glsl */ `
 uniform highp sampler2D uData;
-uniform int uA, uB, uRows;
+uniform int uA, uB, uRows, uMove;
 uniform float uT, uTime, uAspect;
 uniform vec4 uPointer; // x, y (height = 2), strength, radius
 uniform vec2 uToned;   // per scene: 1 drawn in ink and plain plates, 0 in metal
+uniform float uTorch;  // how much the pointer gives away in this scene
+uniform float uAnswer; // how far the open characters of a figure are filled in
 uniform mat4 uCam;
 
 const float PI = 3.14159265;
@@ -23,7 +30,7 @@ const float RISE = 18.4;     // height of a full cycle
 const float TOP = 1.7;
 const float SPECK = 0.12;    // a bar smaller than this looks like dust, so it isn't drawn
 
-struct Bar { vec3 p; vec4 q; float len, metal, ao, order, scale, loose, toned; };
+struct Bar { vec3 p; vec4 q; float len, metal, ao, order, scale, loose, toned, shy; };
 
 float rnd(uint n) {
   n = (n ^ 61u) ^ (n >> 16u);
@@ -57,7 +64,7 @@ Bar stored(int scene, int id) {
   vec4 a = texelFetch(uData, at, 0);
   vec4 q = texelFetch(uData, at + ivec2(0, 1), 0);
   vec4 m = texelFetch(uData, at + ivec2(0, 2), 0);
-  return Bar(a.xyz, q, a.w, m.x, m.y, m.z, m.w, 0.0, 1.0);
+  return Bar(a.xyz, q, a.w, m.x, abs(m.y), m.z, m.w, 0.0, 1.0, step(m.y, -0.001));
 }
 
 Bar tower(int id) {
@@ -108,7 +115,7 @@ Bar tower(int id) {
   // Plain in the air; it turns to ink as it takes its place.
   float metal = 1.0 + smoothstep(DOCK - 0.03, DOCK + 0.04, ph + (r.y - 0.5) * 0.06);
   float scale = smoothstep(0.0, 0.09, ph) * (1.0 - smoothstep(0.97, 1.0, ph));
-  return Bar(p, q, 1.0, metal, 1.0, r.z, scale, 1.0 - smoothstep(0.75, 1.0, a), 1.0);
+  return Bar(p, q, 1.0, metal, 1.0, r.z, scale, 1.0 - smoothstep(0.75, 1.0, a), 1.0, 0.0);
 }
 
 Bar bar(int scene, int id) {
@@ -116,39 +123,176 @@ Bar bar(int scene, int id) {
   return stored(scene, id);
 }
 
+/** How far along a bar is, when each one takes a share of the move and leaves in its turn. */
+float leg(float order, float share) { return clamp((uT - order * (1.0 - share)) / share, 0.0, 1.0); }
+float eased(float k) { return k * k * k * (k * (k * 6.0 - 15.0) + 10.0); }
+float hop(float k) { return k > 0.0 && k < 1.0 ? 4.0 * k * (1.0 - k) : 0.0; }
+const vec3 X = vec3(1.0, 0.0, 0.0), Y = vec3(0.0, 1.0, 0.0), Z = vec3(0.0, 0.0, 1.0);
+
+/** Any scene to any other: leave on your own beat, arc across, settle. */
+Bar flight(Bar A, Bar B, vec3 r) {
+  Bar o = A;
+  // Bars a scene doesn't use arrive from, or leave to, just below their neighbours.
+  if (A.scale < 0.01) { A.p = B.p + r * 3.0 - vec3(0.0, 4.5, 0.0); A.q = B.q; A.metal = B.metal; A.toned = B.toned; A.len = B.len; }
+  if (B.scale < 0.01) { B.p = A.p + r * 5.0 - vec3(0.0, 6.0, 0.0); B.metal = A.metal; B.toned = A.toned; B.len = A.len; }
+  float k = eased(clamp(uT * 1.6 - B.order * 0.6, 0.0, 1.0));
+  float air = sin(PI * k);
+  float d = length(B.p - A.p);
+  o.p = mix(A.p, B.p, k) + air * (r * vec3(0.5, 0.3, 0.5) * d * 0.6 + vec3(0.0, d * 0.08, 0.0));
+  o.q = blend(A.q, B.q, k);
+  o.q = qmul(turn(r + 0.01, air * r.x * 5.0), o.q);
+  o.len = mix(A.len, B.len, k);
+  float landed = smoothstep(0.25, 0.9, k);
+  o.metal = mix(A.metal, B.metal, landed);
+  o.toned = mix(A.toned, B.toned, landed);
+  o.ao = mix(A.ao, B.ao, k);
+  o.scale = mix(A.scale, B.scale, B.scale < A.scale ? smoothstep(0.0, 0.7, k) : smoothstep(0.1, 0.8, k));
+  o.loose = mix(A.loose, B.loose, k);
+  o.shy = mix(A.shy, B.shy, k);
+  return o;
+}
+
+/** The figure turns out to be made of bars: every row is drawn out and pushed home. */
+Bar unpack(Bar A, Bar B, vec3 r) {
+  Bar o = B;
+  float drawn = sin(PI * eased(leg(B.order, 0.46)));
+  float way = mod(floor(B.p.y / 0.0876), 2.0) * 2.0 - 1.0; // every other row goes the other way
+  o.p += drawn * vec3(way * (0.14 + 0.36 * abs(r.x)), 0.0, 0.8 * r.y);
+  o.q = qmul(turn(Y, drawn * way * 0.12), B.q);
+  return o;
+}
+
+/** The figure falls apart. Its pieces land among plates that all look the same. */
+Bar fall(Bar A, Bar B, vec3 r, vec3 s) {
+  Bar o = B;
+  if (A.scale < 0.01) {
+    // The rest of the crowd lays itself down around it, plate by plate, face up.
+    float k = leg(B.order, 0.24);
+    float down = 1.0 - pow(1.0 - k, 3.0);
+    o.q = qmul(B.q, turn(X, (1.0 - down) * 1.1));
+    o.p.y += (1.0 - down) * 0.16;
+    o.len = mix(0.02, B.len, smoothstep(0.0, 0.6, k));
+    o.scale = B.scale * step(0.0001, k);
+    o.shy *= smoothstep(0.8, 1.0, k); // nothing to give away until it lies still
+    return o;
+  }
+  float k = leg(B.order, 0.56);
+  const float DOWN = 0.46; // the share of its time a piece spends falling
+  float f = min(k / DOWN, 1.0);
+  float drop = A.p.y - B.p.y;
+  o.p.y = mix(A.p.y, B.p.y, f * f)
+    + drop * (0.5 + r.x) * (0.2 * hop((k - DOWN) / 0.3) + 0.05 * hop((k - DOWN - 0.3) / 0.16));
+  float slide = 1.0 - pow(1.0 - k, 2.4);
+  o.p.xz = mix(A.p.xz, B.p.xz, slide);
+  // It tumbles in the air and lies flat once it is down: whole turns, so it
+  // neither jumps when it lets go nor when it comes to rest.
+  float turns = (s.x < 0.35 ? 2.0 : 1.0) * (r.y < 0.0 ? -1.0 : 1.0);
+  o.q = qmul(turn(vec3(r.z * 0.8, r.x * 0.3, 0.5 + s.y), turns * 2.0 * PI * smoothstep(0.0, 0.86, k)), blend(A.q, B.q, k));
+  o.len = mix(A.len, B.len, smoothstep(0.1, 0.8, k));
+  o.metal = mix(A.metal, B.metal, smoothstep(0.12, 0.7, k));
+  o.ao = mix(A.ao, B.ao, k);
+  o.shy *= smoothstep(0.9, 1.0, k);
+  return o;
+}
+
+/** A line of light crosses the crowd, and whoever has something to hide stands up. */
+Bar search(Bar A, Bar B, vec3 r) {
+  Bar o = A;
+  float d = mix(${float(SWEEP[0])}, ${float(SWEEP[1])}, uT) - A.p.x - A.p.z * 0.12;
+  if (A.shy > 0.5) {
+    float k = clamp((d + r.x * 1.6) / 7.0, 0.0, 1.0);
+    float over = 1.0 + 2.2 * pow(k - 1.0, 3.0) + 1.2 * pow(k - 1.0, 2.0); // past upright, and back
+    k = clamp(k * 1.6, 0.0, 1.0);
+    o.p = mix(A.p, B.p, over);
+    o.q = normalize(mix(A.q, dot(A.q, B.q) < 0.0 ? -B.q : B.q, over));
+    o.metal = mix(A.metal, B.metal, smoothstep(0.05, 0.5, k));
+    o.ao = mix(A.ao, B.ao, k);
+    o.shy = 1.0 - k;
+  }
+  float crest = exp(-d * d / 1.3);
+  o.p.y += crest * 0.2;
+  o.q = qmul(turn(Z, -d * crest * 0.34), o.q);
+  o.metal = max(o.metal, 1.0 + crest * 0.8);
+  return o;
+}
+
+/** They come together into the count of them. Nobody else moves. */
+Bar gather(Bar A, Bar B, vec3 r) {
+  float d = length(B.p - A.p);
+  if (d < 0.001) return B;
+  Bar o = B;
+  float k = eased(leg(B.order, 0.5));
+  float air = sin(PI * k);
+  o.p = mix(A.p, B.p, k) + air * vec3(r.x * 1.4, 0.8 + d * 0.09 + r.y, r.z * 1.4);
+  o.q = qmul(turn(r + 0.01, air * r.x * 3.0), blend(A.q, B.q, smoothstep(0.15, 0.95, k)));
+  o.len = mix(A.len, B.len, k);
+  o.ao = mix(A.ao, B.ao, k);
+  return o;
+}
+
+/** The crowd folds away, and some of the bars stack up as days of work. */
+Bar stack(Bar A, Bar B, vec3 r) {
+  Bar o = B;
+  if (B.scale < 0.01) {
+    float k = leg(B.order, 0.3);
+    float away = k * k;
+    o = A;
+    if (A.metal > 1.5) o.p += away * vec3(r.x * 2.0, -1.0, 2.0 + r.z * 2.0);
+    o.q = qmul(A.q, turn(X, -away * 2.2));
+    o.scale = A.scale * (1.0 - smoothstep(0.45, 1.0, k));
+    o.metal = mix(A.metal, 1.0, smoothstep(0.0, 0.6, k));
+    return o;
+  }
+  float k = eased(leg(0.25 + B.order * 0.75, 0.48));
+  float d = length(B.p - A.p);
+  float air = sin(PI * k);
+  o.p = mix(A.p, B.p, k) + air * vec3(r.x, min(d, 1.0) * (1.0 + d * 0.06), r.z);
+  o.q = qmul(turn(r + 0.01, air * r.x * 2.4 * min(d, 1.0)), blend(A.q, B.q, k));
+  o.len = mix(A.len, B.len, k);
+  o.scale = mix(A.scale, B.scale, k);
+  o.metal = mix(A.metal, B.metal, k);
+  o.ao = mix(A.ao, B.ao, k);
+  return o;
+}
+
+/** The hours lift off, one by one, and are gone. */
+Bar lift(Bar A, Bar B, vec3 r) {
+  Bar o = A;
+  float k = leg(B.order, 0.3);
+  float up = k * k;
+  o.p = mix(A.p, B.p, vec3(up, 1.0 - pow(1.0 - k, 1.6), up));
+  o.q = blend(A.q, B.q, up);
+  o.scale = mix(A.scale, B.scale, smoothstep(0.3, 1.0, k));
+  return o;
+}
+
 Bar place(int id) {
   Bar A = bar(uA, id);
   A.toned = uToned.x;
-  if (uA == uB || uT <= 0.0) { A.order = 0.0; }
   Bar o = A;
   if (uA != uB && uT > 0.0) {
     Bar B = bar(uB, id);
     B.toned = uToned.y;
     vec3 r = rnd3(id, 3u) - 0.5;
-    // Bars a scene doesn't use arrive from, or leave to, just below their neighbours.
-    if (A.scale < 0.01) { A.p = B.p + r * 3.0 - vec3(0.0, 4.5, 0.0); A.q = B.q; A.metal = B.metal; A.toned = B.toned; A.len = B.len; }
-    if (B.scale < 0.01) { B.p = A.p + r * 5.0 - vec3(0.0, 6.0, 0.0); B.metal = A.metal; B.toned = A.toned; B.len = A.len; }
-    float k = clamp(uT * 1.6 - B.order * 0.6, 0.0, 1.0);
-    k = k * k * k * (k * (k * 6.0 - 15.0) + 10.0);
-    float air = sin(PI * k);
-    float d = length(B.p - A.p);
-    o.p = mix(A.p, B.p, k) + air * (r * vec3(0.5, 0.3, 0.5) * d * 0.6 + vec3(0.0, d * 0.08, 0.0));
-    o.q = blend(A.q, B.q, k);
-    o.q = qmul(turn(r + 0.01, air * r.x * 5.0), o.q);
-    o.len = mix(A.len, B.len, k);
-    float landed = smoothstep(0.25, 0.9, k);
-    o.metal = mix(A.metal, B.metal, landed);
-    o.toned = mix(A.toned, B.toned, landed);
-    o.ao = mix(A.ao, B.ao, k);
-    o.scale = mix(A.scale, B.scale, B.scale < A.scale ? smoothstep(0.0, 0.7, k) : smoothstep(0.1, 0.8, k));
-    o.loose = mix(A.loose, B.loose, k);
+    if (uMove == 1) o = unpack(A, B, r);
+    else if (uMove == 2) o = fall(A, B, r, rnd3(id, 4u));
+    else if (uMove == 3) o = search(A, B, r);
+    else if (uMove == 4) o = gather(A, B, r);
+    else if (uMove == 5) o = stack(A, B, r);
+    else if (uMove == 6) o = lift(A, B, r);
+    else o = flight(A, B, r);
   }
-  // Near the pointer, loose bars line up and turn to ink.
+  // Near the pointer, loose bars line up and turn to ink, and the ones with
+  // something to hide give themselves away.
   vec4 c = uCam * vec4(o.p, 1.0);
   float near = distance(c.xy / c.w * vec2(uAspect, 1.0), uPointer.xy);
   float pull = uPointer.z * smoothstep(uPointer.w, uPointer.w * 0.25, near) * o.loose;
   o.q = blend(o.q, vec4(0.0, 0.0, 0.0, 1.0), pull);
-  o.metal = mix(o.metal, 2.0, pull);
+  float tip = uTorch * uPointer.z * smoothstep(uPointer.w * 0.7, uPointer.w * 0.1, near) * o.shy;
+  o.p.y += tip * 0.34;
+  o.q = qmul(turn(X, tip * 1.25), o.q);
+  float filled = step(0.001, uAnswer) * smoothstep(0.0, 0.4, uAnswer * 1.4 - (o.p.x / 14.0 + 0.5)) * o.shy;
+  o.metal = mix(o.metal, 2.0, max(pull, max(tip, filled)));
   return o;
 }
 

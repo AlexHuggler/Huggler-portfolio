@@ -7,6 +7,7 @@ import { ClientRouter } from "astro:transitions";
 import CommandPalette from "../components/chrome/CommandPalette.astro";
 import Toast from "../components/chrome/Toast.astro";
 import { stageData } from "../data/stage";
+import { ROOMY } from "../scripts/stage/roomy";
 import archivoWoff2 from "@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2?url";
 
 interface Props {
@@ -17,6 +18,8 @@ interface Props {
   jsonLd?: Record<string, unknown>;
   /** Phones give the 3D stage the top half of the screen, or less where every scene is low and wide. */
   stage?: "low";
+  /** The page has a [data-story], told on the spot where there is room. */
+  story?: boolean;
 }
 
 const {
@@ -26,6 +29,7 @@ const {
   canonical,
   jsonLd,
   stage,
+  story,
 } = Astro.props;
 
 const fullTitle = title.includes(siteConfig.name)
@@ -71,17 +75,24 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN as
       />
     )}
     <ClientRouter />
-    <script is:inline>
-      // Decide before first paint whether this browser gets the 3D stage, so
-      // the layout never shifts later. scripts/stage/director.ts takes over.
+    <script is:inline define:vars={{ ROOMY, story: !!story }}>
+      // Decide before first paint whether this browser gets the 3D stage, and
+      // how a story is told, so the layout never shifts later.
+      // scripts/stage/director.ts takes over.
       (() => {
         const stage = () => {
           const root = document.documentElement;
           if (root.dataset.stage) return;
           const lite = navigator.connection && navigator.connection.saveData;
           root.dataset.stage = "WebGL2RenderingContext" in window && !lite ? "wait" : "off";
+          root.toggleAttribute("data-told", story && root.dataset.stage === "wait" && matchMedia(ROOMY).matches);
         };
         stage();
+        // The story's words wait for director.ts to call them. If it never comes, they stop waiting.
+        addEventListener("load", () => setTimeout(() => {
+          const root = document.documentElement;
+          if (!root.dataset.beats) root.removeAttribute("data-told");
+        }, 3000));
         let was = "";
         document.addEventListener("astro:before-swap", () => (was = document.documentElement.dataset.stage));
         document.addEventListener("astro:after-swap", () => (document.documentElement.dataset.stage = was));

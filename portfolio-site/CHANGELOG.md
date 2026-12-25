@@ -2,6 +2,48 @@
 
 All notable changes to the portfolio site. Versions follow `package.json`.
 
+## 0.5.0 — 2026-12-25
+
+One story instead of three numbers. The look of 0.4.1 stays as it was; what
+changed is what moves, when, and why.
+
+### Home
+
+- **The opening.** "$900K" is readable from the first moment to the last. The
+  typed number turns out to be made of 900 bars: rows slide out and back while
+  the view swings around it. Before, it burst out of a cloud of loose plates.
+- **Fraud hides by looking normal.** On scroll the number falls apart and its
+  pieces land in a crowd of identical plates. Move a mouse over the crowd and
+  the ones with something to hide give themselves away.
+- **So I built alerts that make it stand out.** A line of light searches the
+  crowd, 1,200 plates stand up behind it, and they gather into "1,200+". The
+  words say plainly that this is a different system from the one behind the
+  $900K.
+- **400 hours of manual work gone.** The hours stack up as 50 working days,
+  then lift off and leave the days empty.
+- **Six years at AT&T** opens with one bar for every month, 33 in forecasting
+  and 45 in fraud, standing up in order.
+- **The ending** is the opening with the digits left open: "$???K saved every
+  year at your company?" Pointing at "Contact me" fills them in.
+- Captions count along with the bars, exactly. "See what I built" starts the
+  story and "Skip to experience" leaves it.
+
+### How it is told
+
+- On screens with room the words stay in one place and change with the scene
+  while the page scrolls past. On phones, in short windows, with reduced
+  motion and without WebGL the same beats follow each other down the page.
+- Each move has its own way of moving: fall, search, gather, stack, lift. The
+  same bars go through all of it, forwards and backwards.
+- Words and bars never cross: words leave before bars arrive.
+
+### Fixed
+
+- Going back to a page lands where you left it at once. It used to scroll there
+  from the top.
+- Without WebGL, wide screens no longer show empty space beside the beats.
+- The home page prints with its number, and without gaps.
+
 ## 0.4.1 — 2026-12-24
 
 Ink instead of gold. The bars are drawn in the colour of the words, so the big

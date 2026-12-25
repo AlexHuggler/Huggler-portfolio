@@ -4,7 +4,7 @@
  * It knows nothing about the page. director.ts decides which two scenes to
  * show and how far between them; this file turns that into a picture.
  */
-import { BAR, BARS, SCENES, buildFormations, type FormationTexture, type SceneName, type StageData } from "./formations";
+import { BAR, BARS, SCENES, buildFormations, type FormationTexture, type SceneName, type StageData, type Tallies } from "./formations";
 import { clamp, lookAt, mix, multiply, normalize, ortho, perspective, smoothstep, type Vec3 } from "./math";
 import { BAR_FRAG, BAR_VERT, FLOOR_FRAG, FLOOR_VERT, SHADOW_FRAG, SHADOW_VERT } from "./shaders";
 
@@ -46,6 +46,14 @@ export interface Frame {
    * leaving for the next scene keep below that.
    */
   below?: number;
+  /** Words are above it, down to here (0 at the top of the window, 1 at the bottom). Nothing is drawn over them. */
+  ceiling?: number;
+  /**
+   * Seen from the front, covering exactly this much of the window: left, top,
+   * width and height as shares of it. That is where the page shows the same
+   * figure as type, so one can turn into the other.
+   */
+  flat?: [left: number, top: number, width: number, height: number];
   /** Fade in between the first two points, and out between the last two. */
   mask: [number, number, number, number];
 }
@@ -63,6 +71,8 @@ export interface Shot {
   pitch: number;
   /** A highlight passing over the bars, 0 at the left of the window and 1 at the right. */
   glint: number;
+  /** How far the open characters of a figure are filled in, 0 to 1. */
+  fill: number;
   frameA: Frame;
   frameB: Frame;
 }
@@ -73,6 +83,8 @@ export interface Renderer {
   readonly height: number;
   /** False where drawing is too slow for motion and only stills make sense. */
   motion: boolean;
+  /** When each bar of a scene that counts something has been counted. */
+  readonly tallies: Tallies;
   setPalette(p: Palette): void;
   /** CSS size and pixel ratio. */
   resize(width: number, height: number, ratio: number): void;
@@ -106,11 +118,29 @@ const FLOORS: Record<SceneName, [number, number, number]> = {
   code: [-9.4, 0.0, 0.02],
   finish: [-9, 0, 0.004],
   tests: [-7.95, 0.8, 0.02],
-  loose: [-0.02, 0.8, 0.02],
+  flat: [-0.02, 0, 0.02],
   money: [-0.02, 0.8, 0.02],
+  crowd: [-0.09, 0.8, 0.012],
+  found: [-0.09, 0.8, 0.012],
   accounts: [-0.09, 0.8, 0.012],
-  hours: [-0.02, 0.8, 0.02],
+  days: [-0.04, 0.8, 0.014],
+  free: [-0.04, 0.8, 0.014],
+  yours: [-0.02, 0.8, 0.02],
 };
+/**
+ * Moves that mean something, each with its own way of moving (shaders.ts).
+ * Between any other two scenes the bars simply fly.
+ */
+const MOVES: Partial<Record<string, number>> = {
+  "flat money": 1, // it was made of bars all along
+  "money crowd": 2, // falls apart, and hides
+  "crowd found": 3, // is searched
+  "found accounts": 4, // is counted
+  "accounts days": 5, // stacks up
+  "days free": 6, // is gone
+};
+/** Where a scene's far side fades into the page, in multiples of the camera's distance. */
+const HAZE: Partial<Record<SceneName, [number, number]>> = { crowd: [1.06, 1.42], found: [1.08, 1.42], accounts: [1.1, 1.46] };
 /** Scenes drawn in metal. All the others are in ink and plain plates. */
 const METALLIC = new Set<SceneName>(["tiers"]);
 /** Height range over which a scene dissolves into the page at the bottom. */
@@ -133,6 +163,7 @@ export class Stage implements Renderer {
   width = 1;
   height = 1;
   motion = true;
+  readonly tallies: Tallies;
 
   /** Compile the shaders off the main thread where the browser can, then build. */
   static async create(gl: WebGL2RenderingContext, data: StageData, palette: Palette): Promise<Stage> {
@@ -168,6 +199,7 @@ export class Stage implements Renderer {
 
     this.rows = f.rows;
     this.views = f.views;
+    this.tallies = f.tallies;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, f.width, f.height, 0, gl.RGBA, gl.FLOAT, f.data);
@@ -214,8 +246,9 @@ export class Stage implements Renderer {
     const B = this.view(s.b, s.frameB, aspect);
     const m = (k: "az" | "el" | "dist" | "ox" | "oy" | "r") => mix(A[k], B[k], e);
     const target = A.target.map((v, i) => mix(v, B.target[i], e)) as Vec3;
+    const move = MOVES[`${s.a} ${s.b}`] ?? 0;
     // Pull back a little mid-flight so the crossing has room.
-    const dist = m("dist") * (1 + 0.1 * Math.sin(Math.PI * t));
+    const dist = m("dist") * (1 + (move ? 0.03 : 0.1) * Math.sin(Math.PI * t));
     const az = rad(m("az") + s.yaw);
     const el = rad(clamp(m("el") + s.pitch, 2, 80));
     const eye: Vec3 = [
@@ -237,11 +270,14 @@ export class Stage implements Renderer {
       gl.uniform1i(this.loc(p, "uA"), ia);
       gl.uniform1i(this.loc(p, "uB"), ib);
       gl.uniform1i(this.loc(p, "uRows"), this.rows);
+      gl.uniform1i(this.loc(p, "uMove"), move);
       gl.uniform1f(this.loc(p, "uT"), t);
       gl.uniform1f(this.loc(p, "uTime"), s.time);
       gl.uniform1f(this.loc(p, "uAspect"), aspect);
       gl.uniform4f(this.loc(p, "uPointer"), s.pointer[0] * aspect, s.pointer[1], s.pointer[2], 0.46);
       gl.uniform2f(this.loc(p, "uToned"), +!METALLIC.has(s.a), +!METALLIC.has(s.b));
+      gl.uniform1f(this.loc(p, "uTorch"), +(s.a === "crowd" || s.b === "crowd"));
+      gl.uniform1f(this.loc(p, "uAnswer"), s.a === "yours" || s.b === "yours" ? s.fill : 0);
       gl.uniformMatrix4fv(this.loc(p, "uCam"), false, cam);
       gl.uniformMatrix4fv(this.loc(p, "uSun"), false, sun);
     };
@@ -280,7 +316,15 @@ export class Stage implements Renderer {
     const foot = footB === undefined ? -1 : footA === undefined ? mix(-0.05, footB, smoothstep(0, 0.5, t)) : mix(footA, footB, e);
     gl.useProgram(this.bars);
     place(this.bars);
-    const head = gone ? 1 - below : 2;
+    // Words above a scene get their clear space before they arrive, and keep it until they have gone.
+    const top = (f: Frame) => (f.ceiling === undefined ? undefined : 1 - f.ceiling);
+    const [topA, topB] = [top(s.frameA), top(s.frameB)];
+    const OPEN = 1.1;
+    const head = gone
+      ? 1 - below
+      : topA === undefined
+        ? mix(OPEN, topB ?? OPEN, smoothstep(0.2, 0.55, t))
+        : mix(topA, topB ?? OPEN, topB === undefined ? smoothstep(0.5, 0.8, t) : e);
     const room = (p: WebGLProgram, low: number, high: number) => {
       const px = this.gl.canvas.height;
       gl.uniform4f(this.loc(p, "uRoom"), (foot + low) * px, (foot + high) * px, (head - 0.05) * px, (head - 0.01) * px);
@@ -298,7 +342,8 @@ export class Stage implements Renderer {
     gl.uniform3fv(this.loc(this.bars, "uRim"), linear(p.rim, p.level.rim));
     gl.uniform3fv(this.loc(this.bars, "uFill"), linear(p.fill, p.level.fill));
     const [da, db] = [DISSOLVE[s.a] ?? [-60, -50], DISSOLVE[s.b] ?? [-60, -50]];
-    gl.uniform4f(this.loc(this.bars, "uFade"), dist * 1.12, dist * 2.1, mix(da[0], db[0], e), mix(da[1], db[1], e));
+    const [ha, hb] = [HAZE[s.a] ?? [1.12, 2.1], HAZE[s.b] ?? [1.12, 2.1]];
+    gl.uniform4f(this.loc(this.bars, "uFade"), dist * mix(ha[0], hb[0], e), dist * mix(ha[1], hb[1], e), mix(da[0], db[0], e), mix(da[1], db[1], e));
     gl.uniform4fv(this.loc(this.bars, "uMask"), mask);
     gl.uniform3fv(this.loc(this.bars, "uPlain"), linear(p.plain));
     gl.uniform3fv(this.loc(this.bars, "uInk"), linear(p.ink));
@@ -336,6 +381,12 @@ export class Stage implements Renderer {
   private view(name: SceneName, f: Frame, aspect: number) {
     const v = this.views[name];
     const half = Math.tan(rad(FOV) / 2);
+    if (f.flat && v.box) {
+      // The front of the figure is flat on to us, so its size there is simple.
+      const [left, top, width, height] = f.flat;
+      const dist = (v.box[0] * 2) / (2 * half * aspect * width) + v.box[2];
+      return { ...v, dist, ox: (left + width / 2) * 2 - 1, oy: 1 - (top + height / 2) * 2 };
+    }
     let [ox, oy] = [f.x * 2 - 1, 1 - f.y * 2];
     let dist = Math.max(v.h / (2 * half * f.h), v.w / (2 * half * aspect * f.w));
     if (v.box) {

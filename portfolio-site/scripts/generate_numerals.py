@@ -20,7 +20,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 SITE = Path(__file__).resolve().parent.parent
 FONT = SITE / "node_modules/@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2"
 OUT = SITE / "src/scripts/stage/glyphs.json"
-CHARS = "0123456789$KM,.+%"
+CHARS = "0123456789$KM,.+%?"
 CUT = {"wdth": 92, "wght": 800}  # a little narrower and heavier than the headings
 # In 3D the figures stand on a floor, so nothing may hang below the baseline:
 # the dollar sign is fitted to the height of the digits, the comma is lifted.

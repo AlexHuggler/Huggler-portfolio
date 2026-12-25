@@ -92,9 +92,10 @@ scene is about is in ink, the colour of the words; the rest is plain plates.
 
 | Scene | What it counts | Where the count comes from |
 | --- | --- | --- |
-| `money` | $900K a year in fraud losses avoided, $1,000 a bar | `src/data/experience.ts` |
-| `accounts` | 1,200 accounts flagged (the field around them isn't to scale) | `src/data/experience.ts` |
-| `hours` | 400 hours of manual work removed a month | `src/data/experience.ts` |
+| `flat`, `money` | $900K a year in fraud losses avoided, $1,000 a bar; seen from the front, then in the round | `src/data/experience.ts` |
+| `crowd`, `found`, `accounts` | 1,200 flagged accounts: hidden, standing up, counted (the crowd isn't to scale) | `src/data/experience.ts` |
+| `days`, `free` | 400 hours of manual work removed a month, in stacks of eight | `src/data/experience.ts` |
+| `yours` | nothing yet: the same 900 bars as `money`, with the digits left open | `src/data/stage.ts` |
 | `tower`, `finish` | the 5,040 bars themselves | `BARS` in `formations.ts` |
 | `three`, `forecasts` | leadership forecasts, 3 then 25 (the curves are illustrative) | `src/data/experience.ts` |
 | `field` | 1,200 accounts surfaced | `src/data/experience.ts` |
@@ -102,13 +103,27 @@ scene is about is in ink, the colour of the words; the rest is plain plates.
 | `tiers` | rows in Bronze, Silver and Gold | `measured.json` |
 | `code` | lines of SQL and the ones with findings | `src/data/sqlopt/corpus.json` |
 
-The first three spell out their own number. `numerals.ts` slices its outline
-into rows and cuts the rows into exactly as many bars as it counts.
+Figures (`money`, `accounts`, `yours`) are spelled in bars. `numerals.ts` slices
+the outline into rows and cuts the rows into exactly as many bars as it counts.
 
 An element with `data-scene` puts its scene on the stage; several on one page
 make a scroll story. With `data-over` the scene stands on its words and
 scrolls away with them. The canvas survives page navigation, so opening a case
 study carries the bars over from the page before.
+
+### The home page's story
+
+The first eight scenes in the table are one story, told by the same bars from
+beginning to end. Where the window has room (900 by 560 or more), words and
+scene stay put while the page scrolls past; on phones, in short windows and
+with reduced motion the same beats follow each other down the page.
+
+| To change | Edit |
+| --- | --- |
+| The words | the `Beat`s in `src/pages/index.astro` |
+| The captions, and how far you scroll per scene | `keys` and `pace` in `src/data/stage.ts` |
+| Where bars stand, and when each one moves | `story()` in `src/scripts/stage/formations.ts` |
+| How a move looks (falls, is searched, clears away) | `MOVES` in `stage.ts` and its function in `shaders.ts` |
 
 The stage is an extra, not a dependency. It loads after the page, when the
 browser is idle, and is skipped under Save-Data and where WebGL2 is missing;
@@ -242,7 +257,7 @@ curl -sI https://your-domain.com | head -10
 ```
 
 Also visit `https://your-domain.com` and confirm:
-- "$900K" on the home page builds itself, then re-forms as you scroll.
+- "$900K" on the home page turns out to be made of bars, and falls apart as you scroll.
 - Each project page interactive demo plays smoothly.
 - View transitions animate between routes.
 - Cloudflare Web Analytics shows page views (allow ~5 min).

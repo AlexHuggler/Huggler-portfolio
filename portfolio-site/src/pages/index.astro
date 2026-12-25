@@ -1,20 +1,23 @@
 ---
 /**
  * Home. Written for someone with ten seconds and no technical background: one
- * result, made of what it counts, then the facts a recruiter looks for first.
+ * result, made of what it counts, with the facts a recruiter looks for first.
+ * Scroll, and the same bars show what is behind it: fraud hides, alerts find
+ * it, hours of work clear away. It ends on a number that isn't filled in yet.
  * The full technical story lives at /story.
  */
 import { getCollection } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import SectionHeader from "../components/shared/SectionHeader.astro";
 import Beat from "../components/home/Beat.astro";
+import Figure from "../components/home/Figure.astro";
+import Months from "../components/home/Months.astro";
 import { siteConfig } from "../site.config";
 import { certifications, education } from "../data/credentials";
-import { roles, monthLabel, yearsOfExperience } from "../data/experience";
+import { roles, monthLabel, monthsBetween, yearsOfExperience } from "../data/experience";
 import { stack } from "../data/stack";
-import { keys, stageData } from "../data/stage";
+import { keys, pace, stageData } from "../data/stage";
 import { capitalize, inWords } from "../lib/words";
-import { BARS } from "../scripts/stage/formations";
 
 const projects = (await getCollection("projects")).sort((a, b) => a.data.order - b.data.order);
 
@@ -25,7 +28,10 @@ const job = (r: (typeof roles)[number]) => {
   const [title, team] = r.title.split(" — ");
   return { title, team };
 };
-const { money } = stageData.figures;
+const { money, yours } = stageData.figures;
+const workdays = stageData.hours / stageData.workday;
+/** How long the story is, in window heights: the words above have to leave first, and the last scene rests a moment. */
+const length = Object.values(pace).reduce((sum, [wait, move]) => sum + wait + move, 0.5 + 0.25);
 const [mostRecent, earlier] = education;
 const short = (school: string) => school.replace("The University of Texas at", "UT");
 
@@ -61,13 +67,12 @@ const jsonLd = {
   description={`Senior data engineer in Dallas. I built the system that cut AT&T's fraud losses by ${money.text} a year.`}
   jsonLd={jsonLd}
   stage="low"
+  story
 >
   <!-- The one result to remember, built out of what it counts -->
   <section id="hero" class="act hero" data-scene="money" data-side="left" data-over>
-    <svg class="hero-figure" viewBox={`0 -75 ${money.text.length * 60} 82`} preserveAspectRatio="xMinYMax meet" aria-hidden="true">
-      <text x="50%" text-anchor="middle">{money.text}</text>
-    </svg>
-    <div class="hero-words container-page">
+    <Figure text={money.text} />
+    <div class="hero-words container-page" data-under>
       <div>
         <h1 class="hero-title display-1">
           <span class="sr-only">{money.text}</span>
@@ -80,6 +85,7 @@ const jsonLd = {
         <div class="mt-7 flex flex-wrap gap-2 sm:gap-3">
           <a class="btn btn-primary btn-lg" href="/resume">See my résumé</a>
           <a class="btn btn-lg" href="/contact">Contact me</a>
+          <a class="btn btn-ghost btn-lg see-how" href="#how">See what I built</a>
         </div>
       </div>
       <div>
@@ -100,27 +106,46 @@ const jsonLd = {
     </div>
   </section>
 
-  <section id="results" class="act container-page" aria-labelledby="results-title">
-    <h2 id="results-title" class="sr-only">More results at AT&amp;T</h2>
+  {/* What is behind it: the same bars, told as a story. The money saved and the accounts flagged come from
+      two different systems, so the words must never let one take credit for the other. */}
+  <section id="story" class="act story" style={`--length: ${length.toFixed(2)}`} aria-labelledby="story-title" data-story>
+    <h2 id="story-title" class="sr-only">What I built at AT&amp;T</h2>
+    <span id="how" class="story-start" aria-hidden="true"></span>
+    <div class="story-view container-page">
+      <a class="btn story-skip" href="#experience">Skip to experience</a>
+      <Beat scene="crowd" takes={["crowd"]} cue={0.66} title="Fraud hides by looking normal.">
+        <p class="mt-5 leading-relaxed text-muted">
+          At a company the size of AT&amp;T, the few accounts being used for fraud look just like
+          everyone else's.
+        </p>
+      </Beat>
 
-    <Beat scene="accounts" title="More than 1,200 suspicious accounts flagged.">
-      <p class="mt-5 leading-relaxed text-muted">
-        I built alerts that notice when credit cards are being used unusually fast, a common sign of
-        fraud, and point AT&amp;T's investigators to the accounts behind them.
-      </p>
-    </Beat>
+      <Beat scene="accounts" takes={["found", "accounts"]} cue={0.08} tally title="So I built alerts that make it stand out.">
+        <p class="mt-5 leading-relaxed text-muted">
+          This is a second system, beside the one that saves {money.text}. It notices when credit cards
+          are being used unusually fast, a common sign of fraud, and has pointed AT&amp;T's
+          investigators to more than 1,200 suspicious accounts.
+        </p>
+      </Beat>
 
-    <Beat scene="hours" title="400 hours of manual work gone, every month.">
-      <p class="mt-5 leading-relaxed text-muted">
-        I automated AT&amp;T's leadership forecasts and took them from 3 to 25. The time saved adds up to
-        more than two full-time jobs.
-      </p>
-    </Beat>
+      <Beat scene="days" takes={["days", "free"]} cue={0.4} tally title="400 hours of manual work gone, every month.">
+        <p class="mt-5 leading-relaxed text-muted">
+          Before fraud, I automated AT&amp;T's leadership forecasts and took them from 3 to 25. The
+          time saved is {workdays} working days a month, more than two full-time jobs.
+        </p>
+      </Beat>
+    </div>
   </section>
 
   <div class="sheet border-y border-border">
     <section id="experience" class="container-page scroll-mt-16 py-20 md:py-28" aria-label="Experience">
       <SectionHeader title={`${capitalize(inWords(years))} years at AT&T`} action={{ href: "/resume", label: "Full résumé" }} />
+      <Months
+        spells={[
+          { label: "Forecasting", months: monthsBetween(forecastRole.start, forecastRole.end) },
+          { label: "Fraud", months: monthsBetween(fraudRole.start, fraudRole.end) },
+        ]}
+      />
       <ol class="rows">
         <li>
           <p class="text-muted">{monthLabel(fraudRole.start)} to now</p>
@@ -198,22 +223,29 @@ const jsonLd = {
     </section>
   </div>
 
-  <!-- Close: every bar, stacked -->
-  <section id="contact" class="act container-page closing" data-scene="finish" data-side="left" aria-labelledby="cta-title">
-    <div class="max-w-[34rem]">
-      <h2 id="cta-title" class="display-2">Hiring? Let's talk.</h2>
-      <p class="lede mt-5">
-        I'm looking for senior data engineering and analytics engineering roles: remote, hybrid, or
-        onsite in Dallas.
-      </p>
-      <div class="mt-8 flex flex-wrap gap-3">
-        <a class="btn btn-primary btn-lg" href="/contact">Contact me</a>
-        <a class="btn btn-lg" href={siteConfig.resumePath}>Download résumé</a>
-        <a class="btn btn-ghost btn-lg" href={siteConfig.linkedin} target="_blank" rel="noopener noreferrer">
-          LinkedIn<span class="sr-only"> (opens in new tab)</span>
-        </a>
+  <!-- Close: the same figure, with room for the reader's own -->
+  <section id="contact" class="act hero closing" data-scene="yours" data-side="left" data-over aria-labelledby="cta-title">
+    <Figure text={yours.text} open="?" />
+    <div class="hero-words container-page">
+      <div>
+        <h2 id="cta-title" class="hero-title display-1" data-ground>
+          <span class="sr-only">How much could be </span>saved every year at your company?
+        </h2>
+        <p class="lede mt-5">
+          Hiring? Let's find out. I'm looking for senior data engineering and analytics engineering
+          roles: remote, hybrid, or onsite in Dallas.
+        </p>
       </div>
-      <p class="key mt-10"><span>The same {BARS.toLocaleString("en-US")} bars built every number on this page.</span></p>
+      <div class="closing-end">
+        <p class="key"><span>{keys.yours}</span></p>
+        <div class="flex flex-wrap gap-2 sm:gap-3">
+          <a class="btn btn-primary btn-lg" href="/contact" data-fill>Contact me</a>
+          <a class="btn btn-lg" href={siteConfig.resumePath}>Download résumé</a>
+          <a class="btn btn-lg" href={siteConfig.linkedin} target="_blank" rel="noopener noreferrer">
+            LinkedIn<span class="sr-only"> (opens in new tab)</span>
+          </a>
+        </div>
+      </div>
     </div>
   </section>
 </BaseLayout>
@@ -226,24 +258,23 @@ const jsonLd = {
     padding-bottom: clamp(1.5rem, 4svh, 3rem);
   }
   /*
-   * The number as plain type, scaled to the space the 3D one will take: as
-   * wide as the window, from the menu down to the words. It is there from the
-   * first paint and stays for anyone the 3D never loads for. (The heading
-   * carries the number too, for screen readers.)
+   * The figure as plain type, scaled to the space the 3D one will take: as
+   * wide as the window, from the menu down to the words.
    */
-  .hero-figure {
+  .hero :global(.figure) {
     flex: 1 1 0px; /* take what the words leave, whatever its own proportions */
     width: 92%;
     min-height: 8rem;
     margin: 0.5rem auto 1.75rem;
     fill: currentColor;
-    font-size: 100px;
-    font-weight: 800;
-    font-variation-settings: "wdth" 92;
   }
-  :global(html[data-stage="on"]) .hero-figure {
+  .hero :global(.figure-open) {
+    fill: rgb(var(--color-border-strong));
+  }
+  /* The bars are already in its place when it goes. */
+  :global(html[data-stage="on"]) .hero :global(.figure) {
     opacity: 0;
-    transition: opacity 700ms ease;
+    transition: opacity 600ms ease;
   }
   .hero-words {
     display: grid;
@@ -279,10 +310,13 @@ const jsonLd = {
   }
 
   .closing {
-    display: grid;
-    align-content: center;
     min-height: 100svh;
-    padding-block: 6rem;
+    padding-top: 4rem; /* the menu */
+  }
+  .closing-end {
+    display: grid;
+    align-content: start;
+    gap: 1.75rem;
   }
 
   @media (max-width: 899px) {
@@ -290,7 +324,10 @@ const jsonLd = {
       min-height: 0;
       padding-bottom: 4rem;
     }
-    .hero-figure {
+    .see-how {
+      display: none; /* it is the next thing down */
+    }
+    .hero :global(.figure) {
       flex: none;
       width: auto;
       max-width: 92%;
@@ -312,18 +349,15 @@ const jsonLd = {
       grid-template-columns: minmax(0, 1fr);
     }
     .closing {
-      align-content: start;
-      padding-top: calc(var(--stage-h) + 1rem);
-      padding-bottom: 3rem;
+      min-height: 100svh;
     }
-    /* Without the scene there is only the typed number to make room for. */
-    :global(html[data-stage="off"]) .hero-figure {
+    /* Without the scene there is only the typed figure to make room for. */
+    :global(html[data-stage="off"]) .hero :global(.figure) {
       height: 8rem;
       margin-bottom: 1.5rem;
     }
     :global(html[data-stage="off"]) .closing {
       min-height: 0;
-      padding-block: 4rem;
     }
   }
   @media print {
@@ -332,10 +366,10 @@ const jsonLd = {
       min-height: 0;
       padding-block: 2rem;
     }
-    .hero .hero-figure {
+    :global(html) .hero.hero :global(.figure) {
       flex: none;
       height: 9rem;
-      margin-inline: 0;
+      margin-inline: 1.25rem;
       opacity: 1;
       transition: none;
     }

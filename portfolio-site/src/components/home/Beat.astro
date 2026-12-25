@@ -1,24 +1,45 @@
 ---
 /**
- * One beat of the home page story: a block of words and the scene that plays
- * beside it. `scene` names a formation in scripts/stage/formations.ts; the
- * key under the text says what one bar stands for.
+ * One beat of a story: a block of words and the scene that plays beside it.
+ * `scene` names a formation in scripts/stage/formations.ts; the key under the
+ * text says what one bar stands for.
+ *
+ * A beat that happens in stages lists them in `takes`; `scene` is then the one
+ * to show where nothing moves.
  */
-import { keys, type KeyedScene } from "../../data/stage";
+import { keys, pace, type KeyedScene } from "../../data/stage";
 
 interface Props {
   scene: KeyedScene;
   side?: "left" | "right";
   title?: string;
+  takes?: (keyof typeof pace)[];
+  /** How far into the first take these words replace the ones before, 0 to 1. */
+  cue?: number;
+  /** The key opens with a number that counts along with the bars. Read aloud, it is always the whole number. */
+  tally?: boolean;
   class?: string;
 }
-const { scene, side = "left", title, class: className } = Astro.props;
+const { scene, side = "left", title, takes, cue, tally, class: className } = Astro.props;
+const [, count, unit, rest] = keys[scene].match(/^(\S+)([^.]*)\. (.*)$/s) ?? [];
 ---
 
-<article class:list={["beat", className]} data-scene={scene} data-side={side}>
+<article
+  class:list={["beat", className]}
+  data-scene={scene}
+  data-side={side}
+  data-takes={takes?.map((t) => [t, ...pace[t]].join(":")).join(" ")}
+  data-cue={cue}
+>
   <div>
     {title && <h3 class="beat-title">{title}</h3>}
     <slot />
-    <p class="key mt-8"><span>{keys[scene]}</span></p>
+    <p class="key mt-8">
+      {tally ? (
+        <span><span class="tally"><span class="sr-only">{count}</span><span data-tally aria-hidden="true">{count}</span>{unit}</span> {rest}</span>
+      ) : (
+        <span>{keys[scene]}</span>
+      )}
+    </p>
   </div>
 </article>

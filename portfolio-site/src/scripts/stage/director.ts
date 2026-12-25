@@ -5,6 +5,11 @@
  * bars from one scene to the next; a page with one beat just holds its scene.
  * With data-over the scene stands on its words (the element marked
  * data-ground) instead of beside them, and scrolls away with them.
+ *
+ * Beats inside [data-story] can be told on the spot: the page scrolls past
+ * while words and scene stay put and change (see .story in stage.css). Such a
+ * beat can happen in several scenes, listed with their pace in data-takes.
+ *
  * The canvas outlives page navigations (transition:persist in BaseLayout), so
  * opening a case study carries the bars over from wherever they were.
  *
@@ -16,6 +21,7 @@
 import type { Frame, Palette, RGB, Renderer, Shot } from "./stage";
 import type { SceneName, StageData } from "./formations";
 import { clamp, mix, smoothstep } from "./math";
+import { ROOMY } from "./roomy";
 
 type Side = "left" | "right";
 interface Spot {
@@ -31,30 +37,51 @@ interface Spot {
   bottom: number;
   /** The scene stands on the words, as wide as the window, and scrolls with them. */
   over: boolean;
+  /** The words stay put above the scene while the page scrolls past. */
+  told: boolean;
+  /** How far the page has scrolled when the scene is complete. */
+  settled: number;
 }
 interface Beat extends Spot {
   el: HTMLElement;
   /** Document position of its middle. */
   at: number;
+  /** Which stretch of the way here from the beat before the bars move in, 0 to 1. */
+  move: [from: number, to: number];
+  /** One of the scenes a beat happens in: which, out of how many, and its pace in window heights. */
+  take?: { nth: number; of: number; wait: number; move: number };
+  /** How far into that move the words take over, if this is where they do. */
+  cue?: number;
 }
 
 const root = document.documentElement;
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 const narrow = window.matchMedia("(max-width: 899px)");
+/** Room for words above a scene. Without it, or without motion, a story is told down the page. */
+const roomy = window.matchMedia(ROOMY);
 const NO_MASK: Frame["mask"] = [-1, -0.9, 1.9, 2];
 /** Wide, low scenes that spell out a number. A highlight crosses each one when it is complete. */
-const FIGURES = new Set<SceneName>(["loose", "money", "accounts", "hours"]);
+const FIGURES = new Set<SceneName>(["flat", "money", "accounts", "yours"]);
+/** Scenes with no edges, that fill whatever they are given. */
+const WIDE = new Set<SceneName>(["field", "crowd", "found"]);
 
 let stage: Renderer | null = null;
+let facts: StageData; // what the scenes count
 let loading: Promise<void> | null = null;
 let host: HTMLElement | null = null;
 let beats: Beat[] = [];
 let page = new AbortController();
+let told = false; // the page's story is being told on the spot
+let live: HTMLElement | null = null; // whose words are showing
 
 let pos = 0; // where the bars are, in beats
 let goal = 0; // where the scroll position says they should be
 let shown: Spot | null = null; // last settled scene
 let cut: { from: Spot; to: number; t: number; secs: number } | null = null; // a timed move that ignores scroll
+let fill = 0; // how far the last figure is filled in
+let filling = 0; // and how far it should be
+let drift = 0; // how far the page has scrolled, in window heights, eased: the camera moves with it
+let typed: Frame["flat"]; // where the page shows the opening figure as type
 let queued: SceneName | null = null; // the next cue, waiting for the current move to finish
 let clock = 34; // ambient time; starts with the tower well under way
 let rush = 0; // extra speed while the tower first builds
@@ -79,17 +106,38 @@ const stands = (s: Spot) => s.over && !narrow.matches;
 /** Where a scene sits, given where its words are. */
 function frameFor(spot: Spot): Frame {
   const { scene, side, edge, top, left, bottom } = spot;
+  if (scene === "flat") return { x: 0.5, y: 0.5, w: 1, h: 1, flat: typed, mask: NO_MASK };
   if (narrow.matches) {
     if (FIGURES.has(scene)) return { x: 0.5, y: 0.57, w: 0.92, h: 0.62, mask: NO_MASK };
     const tall = scene === "tower" || scene === "finish";
-    return { x: tall ? 0.56 : 0.5, y: tall ? 0.62 : 0.55, w: scene === "field" ? 1.15 : 0.9, h: 0.74, mask: NO_MASK };
+    return { x: tall ? 0.56 : 0.5, y: tall ? 0.62 : 0.55, w: WIDE.has(scene) ? 1.15 : 0.9, h: 0.74, mask: NO_MASK };
   }
   if (stands(spot)) {
-    // From just under the menu down to the words. It rides up with them.
-    const head = 76 / window.innerHeight;
+    // From just under the menu down to the words. It rides up with them,
+    // unless what follows is told on the spot: then it waits there to fall apart.
+    const tall = window.innerHeight;
+    const first = spot.settled <= 0;
+    const gone = first && told ? 0 : (calm() ? spot.settled : window.scrollY) / tall;
+    const head = (first ? 0 : spot.settled / tall) + 76 / tall;
     const foot = top - 0.03;
-    const gone = calm() ? 0 : window.scrollY / window.innerHeight;
-    return { x: 0.493, y: (head + foot) / 2 - gone, w: 0.92, h: foot - head, stand: left, below: bottom - gone, mask: NO_MASK };
+    const rides = !(first && told);
+    return {
+      x: 0.493,
+      y: (head + foot) / 2 - gone,
+      w: 0.92,
+      h: foot - head,
+      stand: left,
+      below: rides ? bottom - gone : undefined,
+      mask: NO_MASK,
+    };
+  }
+  if (spot.told) {
+    // The words are above, so the scene has the rest of the window.
+    const ceiling = bottom + 0.025;
+    const room = 1 - ceiling;
+    const at = (y: number, w: number, h: number): Frame => ({ x: 0.5, y: ceiling + room * y, w, h: room * h, ceiling, mask: NO_MASK });
+    if (WIDE.has(scene)) return at(0.54, 1, 1);
+    return scene === "accounts" ? at(0.52, 0.62, 0.62) : at(0.52, 0.84, 0.8);
   }
   if (scene === "tower") {
     // One stream crosses the page above the headline. On short windows it moves
@@ -108,7 +156,7 @@ function frameFor(spot: Spot): Frame {
   // The space beside the words. A scene stays near the outer edge, and shrinks
   // only when a narrow window leaves it no choice.
   const free = side === "left" ? 1 - edge : edge;
-  const wide = scene === "field";
+  const wide = WIDE.has(scene);
   const inset = wide ? 0.32 : Math.min(0.285, free / 2);
   return {
     x: side === "left" ? 1 - inset : inset,
@@ -150,10 +198,14 @@ function palette(): Palette {
 // ----------------------------------------------------------------- layout
 
 function measure() {
-  if (!host || !stage) return;
-  for (const b of beats) {
+  const tall = window.innerHeight;
+  let done = 0; // where the last scene told on the spot is complete
+  for (const [i, b] of beats.entries()) {
+    const before = beats[i - 1];
     const r = b.el.getBoundingClientRect();
     b.at = r.top + window.scrollY + r.height / 2;
+    b.move = before?.over ? [0.52, 0.94] : [0.2, 0.8];
+    b.settled = b.over && i > 0 ? r.top + window.scrollY : 0;
     const title = b.el.querySelector("[data-ground]") ?? b.el.querySelector("h1, h2, h3") ?? b.el;
     const ink = document.createRange();
     ink.selectNodeContents(title);
@@ -161,13 +213,39 @@ function measure() {
     const words = (b.over ? b.el.lastElementChild : b.el.firstElementChild) ?? b.el;
     const copy = b.scene === "tower" ? head : words.getBoundingClientRect();
     b.edge = (b.side === "right" ? copy.left : copy.right) / window.innerWidth;
-    b.top = (head.top + window.scrollY) / window.innerHeight;
+    b.top = (head.top + window.scrollY) / tall;
     b.left = head.left / window.innerWidth;
-    b.bottom = (copy.bottom + window.scrollY) / window.innerHeight;
+    b.bottom = (copy.bottom + window.scrollY) / tall;
+
+    if (b.take && b.told) {
+      // Words that stay put end where they end in the window, however far the page has scrolled.
+      const view = b.el.parentElement!.getBoundingClientRect();
+      b.bottom = (copy.bottom - view.top) / tall;
+      // The opening words have to leave before the figure above them can fall.
+      if (before.over) done = Math.max(0, (before.bottom - before.top) * tall);
+      const since = before.settled;
+      const from = done + b.take.wait * tall;
+      done = from + b.take.move * tall;
+      b.settled = done;
+      b.at = done + focus();
+      b.move = [(from - since) / (done - since), 1];
+    } else if (b.take) {
+      // Down the page, a scene forms while its own words come into view, and
+      // turns into the next one while they go by.
+      const from = b.at + (b.take.nth ? 0.06 : -0.4) * tall;
+      b.at += (b.take.nth ? 0.34 : 0) * tall;
+      const way = b.at - before.at;
+      b.move = [clamp((from - before.at) / way), 1];
+    } else if (b.over && i > 0) {
+      // It comes together while its words arrive.
+      const way = b.at - before.at;
+      const [early, late] = narrow.matches ? [0.5, 0.08] : [0.66, 0.02];
+      b.move = [clamp(1 - (early * tall) / way), 1 - (late * tall) / way];
+    }
   }
   // The opening scene holds until the reader actually scrolls.
-  if (beats.length) beats[0].at = Math.max(beats[0].at, focus());
-  stage.resize(host.clientWidth, host.clientHeight, ratio);
+  if (beats.length) beats[0].at = told ? focus() : Math.max(beats[0].at, focus());
+  if (host && stage) stage.resize(host.clientWidth, host.clientHeight, ratio);
   aim();
   wake();
 }
@@ -181,28 +259,82 @@ function aim() {
   let i = 0;
   while (i < beats.length - 1 && y >= beats[i + 1].at) i++;
   const next = beats[i + 1];
-  goal = next ? i + clamp((y - beats[i].at) / (next.at - beats[i].at)) : i;
+  goal = next ? i + clamp((y - beats[i].at) / (next.at - beats[i].at)) : Math.max(0, i);
+  if (told) {
+    document.querySelector<HTMLElement>("[data-under]")?.style.setProperty("--under", `${Math.round(window.scrollY)}px`);
+    // Until the bars are here, the words go by the scroll alone.
+    if (!stage || calm()) speak(calm() ? Math.round(goal) : goal);
+  }
 }
 
 /**
  * Hold each scene while its text is being read; move in the stretch between.
- * An opening has more to read, so it waits until that has mostly gone.
+ * An opening has more to read, so what follows waits until that has mostly gone.
  */
-const hold = (u: number, from: Spot) => (from.over ? clamp((u - 0.52) / 0.42) : clamp((u - 0.2) / 0.6));
+const moved = (u: number, to: Beat | undefined) => (to ? clamp((u - to.move[0]) / (to.move[1] - to.move[0])) : 0);
+
+/** Whose words belong on the spot when the bars are at `p`. */
+function speaker(p: number): HTMLElement | null {
+  let who: HTMLElement | null = null;
+  for (const [i, b] of beats.entries()) {
+    if (b.told && b.cue !== undefined && p > i - 1 && moved(p - i + 1, b) >= b.cue) who = b.el;
+  }
+  return who;
+}
+
+/** Words leave as soon as the reader moves on, and arrive with their scene. */
+function speak(p: number) {
+  const who = speaker(p);
+  const now = who === speaker(goal) ? who : null;
+  if (now !== live) {
+    live?.removeAttribute("data-live");
+    now?.setAttribute("data-live", "");
+    live = now;
+  }
+}
+
+/** The opening words share their place with the bars, so on the way back up they wait until the figure stands again. */
+function clear() {
+  const busy = cut ? cut.from.told && cut.t < 0.6 : pos >= 1 || moved(pos, beats[1]) > 0.02;
+  document.querySelector("[data-under]")?.toggleAttribute("data-away", busy);
+}
+
+/** Captions that count: how many have stood up, how many hours are left. */
+function count(p: number) {
+  if (!stage) return;
+  const { hours, surfaced } = facts;
+  for (const [i, b] of beats.entries()) {
+    if (b.scene !== "found" && b.scene !== "free") continue;
+    const el = b.el.querySelector<HTMLElement>("[data-tally]");
+    if (!el) continue;
+    el.dataset.whole ??= el.textContent ?? "";
+    const t = p <= i - 1 ? 0 : p >= i ? 1 : moved(p - i + 1, b);
+    const all = b.scene === "free" ? hours : surfaced;
+    const so = t === 1 ? all : t === 0 ? 0 : (stage.tallies[b.scene] ?? []).filter((x) => x <= t).length;
+    const n = b.scene === "free" ? hours - so : so;
+    const text = n === all ? el.dataset.whole : n.toLocaleString("en-US");
+    if (el.textContent !== text) el.textContent = text;
+  }
+}
 
 // ------------------------------------------------------------------- draw
 
+/** While words and scene stay put, the camera moves a little with every turn of the wheel. */
+const sway = (s: Spot) => (told && (s.told || s.settled === 0) ? clamp((drift - s.settled / window.innerHeight) * 5, -5, 5) : 0);
+
 function shot(a: Spot, b: Spot, t: number): Shot {
   const still = calm();
+  const nod = a.scene === "flat" ? t : 1; // type is seen from the front, so start from there
   return {
     a: a.scene,
     b: b.scene,
     t,
     time: still ? 40 : clock,
     pointer: [pointer.x, pointer.y, still ? 0 : pointer.pull],
-    yaw: still ? 0 : pointer.x * -4,
-    pitch: still ? 0 : pointer.y * -2.2,
+    yaw: still ? 0 : pointer.x * -4 * nod + mix(sway(a), sway(b), t),
+    pitch: still ? 0 : pointer.y * -2.2 * nod,
     glint: gleam < 1 ? mix(-0.15, 1.45, smoothstep(0, 1, gleam)) : -1,
+    fill: smoothstep(0, 1, fill),
     frameA: frameFor(a),
     frameB: frameFor(b),
   };
@@ -213,7 +345,7 @@ function current(): Shot {
     if (beats[cut.to].scene === "tower") dry = 1 - smoothstep(0.5, 1, cut.t);
     else if (cut.from.scene === "tower") dry = Math.max(dry, smoothstep(0, 0.2, cut.t));
     const s = shot(cut.from, beats[cut.to], smoothstep(0, 1, cut.t));
-    if (stands(cut.from)) {
+    if (stands(cut.from) && cut.from.scene !== "flat") {
       // Not a scroll: the words it stood on are gone, and the new ones may be
       // right behind it. Start clearing room for them from the window's edge.
       s.frameA.below = undefined;
@@ -224,7 +356,7 @@ function current(): Shot {
   const i = Math.min(Math.floor(pos), beats.length - 1);
   dry = smoothstep(0.004, 0.09, pos);
   const a = beats[i];
-  return shot(a, beats[i + 1] ?? a, hold(pos - i, a));
+  return shot(a, beats[i + 1] ?? a, moved(pos - i, beats[i + 1]));
 }
 
 function tick(now: number) {
@@ -243,21 +375,29 @@ function tick(now: number) {
       cut = null;
       if (queued) cue(queued);
     }
-  } else if (Math.abs(goal - pos) > 2.4) {
+  } else if (Math.abs(goal - pos) > (told ? 3.2 : 2.4)) {
     // A jump link: go straight there instead of through every scene between.
     cut = { from: { ...beats[Math.round(pos)] }, to: Math.round(goal), t: 0, secs: 1.5 };
   } else {
     const step = (goal - pos) * (1 - Math.exp(-dt * 6.5));
-    pos += clamp(step, -1.5 * dt, 1.5 * dt);
+    const most = (told ? 2 : 1.5) * dt;
+    pos += clamp(step, -most, most);
     if (Math.abs(goal - pos) < 0.0004) pos = goal;
+    // Told on the spot, a scene that holds looks the same all the way: no need to wait for it.
+    const i = Math.floor(pos);
+    const next = beats[i + 1];
+    if (next?.told && pos > i && pos - i < next.move[0]) pos = goal > pos ? Math.min(goal, i + next.move[0]) : Math.max(goal, i);
   }
 
   const ease = 1 - Math.exp(-dt * 5);
   pointer.x = mix(pointer.x, pointer.tx, ease);
   pointer.y = mix(pointer.y, pointer.ty, ease);
   pointer.pull = mix(pointer.pull, pointer.tpull, ease);
+  const scrolled = window.scrollY / window.innerHeight;
+  drift = told ? mix(drift, scrolled, ease) : 0;
   const settling =
-    Math.abs(pointer.x - pointer.tx) + Math.abs(pointer.y - pointer.ty) + Math.abs(pointer.pull - pointer.tpull) > 0.002;
+    Math.abs(pointer.x - pointer.tx) + Math.abs(pointer.y - pointer.ty) + Math.abs(pointer.pull - pointer.tpull) > 0.002 ||
+    (told && Math.abs(drift - scrolled) > 0.001);
 
   const s = current();
   const ambient = !paused && (s.a === "tower" || s.b === "tower");
@@ -268,12 +408,18 @@ function tick(now: number) {
   const whole = s.t <= 0 ? s.a : s.t >= 1 ? s.b : null;
   if (whole !== gleamed) {
     gleamed = whole;
-    if (whole && FIGURES.has(whole)) gleam = 0;
+    if (whole && whole !== "flat" && FIGURES.has(whole)) gleam = 0;
   }
   gleam = Math.min(1, gleam + dt / 1.4);
+  fill = clamp(fill + Math.sign(filling - fill) * (dt / 0.7));
   stage.draw(s);
+  if (told) {
+    speak(cut ? -1 : pos);
+    clear();
+  }
+  count(cut ? goal : pos);
   if (!cut) shown = { ...beats[Math.round(pos)] };
-  if (cut || pos !== goal || settling || ambient || gleam < 1) wake();
+  if (cut || pos !== goal || settling || ambient || gleam < 1 || fill !== filling) wake();
   else last = 0;
 }
 
@@ -307,11 +453,14 @@ let drawn = "";
 let hung: Spot | null = null; // the still on show
 /** A still that stands on its words has to be carried along when they scroll. */
 function carry() {
-  if (host) host.style.transform = hung && stands(hung) ? `translateY(${-Math.round(window.scrollY)}px)` : "";
+  if (!host) return;
+  const rides = hung && stands(hung) && !(told && hung.settled <= 0);
+  host.style.transform = rides ? `translateY(${Math.round(hung!.settled - window.scrollY)}px)` : "";
 }
 function still() {
   if (!stage || !host || !beats.length) return;
   carry();
+  count(Math.round(goal));
   const b = beats[Math.round(goal)];
   dry = goal > 0.02 ? 1 : 0;
   const id = [
@@ -346,7 +495,8 @@ async function load() {
   if (!canvas || !json) return;
   const { openStage } = await import("./open");
   ratio = Math.min(window.devicePixelRatio || 1, 2);
-  stage = await openStage(canvas, JSON.parse(json) as StageData, palette());
+  facts = JSON.parse(json) as StageData;
+  stage = await openStage(canvas, facts, palette());
   root.dataset.stage = "on";
   weak = !stage.motion;
   if (weak) ratio = Math.min(ratio, 1.25);
@@ -367,6 +517,59 @@ async function load() {
 function off() {
   root.dataset.stage = "off";
   host?.removeAttribute("data-on");
+  cast();
+}
+
+/** Is this page's story told on the spot, or down the page? The styles need to know as well. */
+function tell(doc: Document): boolean {
+  const yes = roomy.matches && root.dataset.stage !== "off" && !!doc.querySelector("[data-story]");
+  doc.documentElement.toggleAttribute("data-told", yes);
+  return yes;
+}
+
+/** Read the page: which scenes it has, in order. */
+function cast() {
+  told = tell(document);
+  live?.removeAttribute("data-live");
+  live = null;
+  document.querySelector("[data-under]")?.removeAttribute("data-away");
+  beats = Array.from(document.querySelectorAll<HTMLElement>("[data-scene]")).flatMap((el) => {
+    const spot: Beat = {
+      el,
+      scene: el.dataset.scene as SceneName,
+      side: (el.dataset.side as Side) ?? "left",
+      edge: 0,
+      top: 0.41,
+      left: 0,
+      bottom: 1,
+      over: el.hasAttribute("data-over"),
+      told: told && !!el.closest("[data-story]"),
+      settled: 0,
+      at: 0,
+      move: [0.2, 0.8],
+    };
+    const takes = reduced.matches || root.dataset.stage === "off" ? [] : (el.dataset.takes?.split(" ") ?? []);
+    if (!takes.length) return [spot];
+    return takes.map((take, nth) => {
+      const [scene, wait, move] = take.split(":");
+      return {
+        ...spot,
+        scene: scene as SceneName,
+        take: { nth, of: takes.length, wait: Number(wait), move: Number(move) },
+        cue: nth ? undefined : Number(el.dataset.cue ?? 0.5),
+      };
+    });
+  });
+}
+
+/** The window has changed too much for the way the page is told: start again from where the reader is. */
+function recast() {
+  cast();
+  cut = null;
+  measure();
+  pos = goal;
+  drawn = "";
+  wake();
 }
 
 function bind() {
@@ -374,17 +577,7 @@ function bind() {
   page = new AbortController();
   const { signal } = page;
   host = document.getElementById("stage");
-  beats = Array.from(document.querySelectorAll<HTMLElement>("[data-scene]")).map((el) => ({
-    el,
-    scene: el.dataset.scene as SceneName,
-    side: (el.dataset.side as Side) ?? "left",
-    edge: 0,
-    top: 0.41,
-    left: 0,
-    bottom: 1,
-    over: el.hasAttribute("data-over"),
-    at: 0,
-  }));
+  cast();
   // A single scene scrolls away with its header; a story keeps it in view.
   root.dataset.beats = beats.length > 1 ? "many" : "one";
   root.toggleAttribute("data-stills", weak);
@@ -401,17 +594,30 @@ function bind() {
     return;
   }
 
+  // Words set in the wrong font end in the wrong place.
+  document.fonts?.ready.then(() => signal.aborted || !beats.length || measure());
+  // The words don't wait for the bars.
+  if (told && !stage) {
+    measure();
+    window.addEventListener("scroll", () => stage || aim(), { passive: true, signal });
+    window.addEventListener("resize", () => stage || measure(), { signal });
+  }
+
   const start = () => {
     if (signal.aborted || !stage || !host) return;
     measure();
+    drift = window.scrollY / window.innerHeight;
     const first = Math.round(goal);
     const opening = beats[first];
     if (!calm() && shown && shown.scene !== opening.scene) {
       // Arriving from another page: carry the bars over from the last scene.
       cut = { from: shown, to: first, t: 0, secs: 1.5 };
-    } else if (!calm() && !shown && opening.scene === "money") {
-      // The first thing anyone sees: loose plates pulling themselves into the figure.
-      cut = { from: { ...opening, scene: "loose" }, to: first, t: 0, secs: 2.4 };
+    } else if (!calm() && !shown && opening.scene === "money" && window.scrollY < window.innerHeight * 0.1) {
+      // The first thing anyone sees: the figure, as type, turns out to be made of bars.
+      const box = opening.el.querySelector("[data-figure] rect")?.getBoundingClientRect();
+      const [w, h] = [host.clientWidth, host.clientHeight];
+      typed = box && [box.left / w, box.top / h, box.width / w, box.height / h];
+      if (typed) cut = { from: { ...opening, scene: "flat" }, to: first, t: -0.14, secs: 2.3 };
     }
     pos = goal;
     host.setAttribute("data-on", "");
@@ -455,7 +661,7 @@ function watchPage(signal: AbortSignal) {
 
   window.addEventListener("scroll", () => (aim(), wake()), { passive: true, signal });
   document.addEventListener("visibilitychange", () => ((last = 0), wake()), { signal });
-  reduced.addEventListener("change", () => ((drawn = ""), wake()), { signal });
+  for (const change of [reduced, roomy]) change.addEventListener("change", recast, { signal });
 
   window.addEventListener(
     "pointermove",
@@ -497,6 +703,14 @@ function watchPage(signal: AbortSignal) {
     sync();
   });
 
+  // Getting in touch fills in the last figure.
+  fill = filling = 0;
+  document.querySelectorAll<HTMLElement>("[data-fill]").forEach((el) => {
+    for (const [type, to] of [["pointerenter", 1], ["focusin", 1], ["pointerleave", 0], ["focusout", 0]] as const) {
+      el.addEventListener(type, () => ((filling = to), wake()), { signal });
+    }
+  });
+
   // Elements that preview a scene on hover or focus (the projects list).
   document.querySelectorAll<HTMLElement>("[data-cue]").forEach((el) => {
     const on = () => {
@@ -528,4 +742,14 @@ function cue(scene: SceneName) {
   wake();
 }
 
-document.addEventListener("astro:page-load", bind);
+document.addEventListener("astro:before-swap", (e) => {
+  const next = (e as Event & { newDocument: Document }).newDocument;
+  // The incoming page needs its shape before its scroll position is put back,
+  // and should be there at once: not get there by way of everything above.
+  tell(next);
+  next.documentElement.style.scrollBehavior = "auto";
+});
+document.addEventListener("astro:page-load", () => {
+  bind();
+  setTimeout(() => root.style.removeProperty("scroll-behavior"), 100);
+});

@@ -28,6 +28,13 @@
   width: 100%;
   height: 100%;
 }
+/* On the home page the first scene is the figure already on show, seen from
+   the front. It can be there at once, and the type fades off it. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-stage-size="low"]:not([data-stills]) #stage[data-on] {
+    transition: none;
+  }
+}
 
 .act {
   position: relative;
@@ -89,6 +96,116 @@
   --silver: var(--metal-silver);
 }
 
+/*
+ * A story told on the spot (home page). Where there is room, director.ts sets
+ * data-told: the words then stay in one place above the scene and change with
+ * it while the page scrolls past, and data-live says whose turn it is.
+ * Everywhere else (phones, reduced motion, no 3D, print) the beats follow each
+ * other down the page.
+ *
+ * It starts behind the opening section and ends behind the sheet that follows,
+ * so the scene is already there when the first leaves and until the second has
+ * covered it.
+ */
+.story {
+  position: relative;
+}
+.story-start {
+  position: absolute;
+  top: 0;
+}
+.story .story-skip {
+  display: none;
+}
+/* The line of a key that counts along with the bars. */
+.tally {
+  display: block;
+  color: rgb(var(--color-fg));
+  font-variant-numeric: tabular-nums;
+}
+@media screen {
+  html[data-told] .story {
+    height: calc((var(--length) + 2) * 100svh);
+    margin-block: -100svh;
+    pointer-events: none;
+  }
+  /* "See what I built": far enough for the figure to have fallen. */
+  html[data-told] .story-start {
+    top: calc(114svh + 5rem);
+  }
+  html[data-told] .story-view {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: clip;
+  }
+  html[data-told] .story .beat {
+    position: absolute;
+    inset: calc(4rem + clamp(1rem, 4.5svh, 3rem)) 0 auto;
+    display: block;
+    min-height: 0;
+    padding-inline: inherit;
+  }
+  html[data-told] .story .beat > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 0 clamp(2rem, 6vw, 6rem);
+    width: auto;
+  }
+  html[data-told] .story .beat-title {
+    grid-row: 1 / span 9;
+    max-width: 13em;
+    font-size: clamp(2rem, min(3.7vw, 7svh), 4.25rem);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  html[data-told] .story .beat-title + * {
+    margin-top: 0.25rem;
+  }
+  html[data-told] .story .key {
+    margin-top: 1.25rem;
+  }
+  /* Words change places quickly: the old ones are gone before the new ones settle. */
+  html[data-told] .story .beat > div > * {
+    opacity: 0;
+    transform: translateY(0.75rem);
+    transition: opacity 160ms ease, transform 0s 160ms;
+  }
+  html[data-told] .story .beat[data-live] > div > * {
+    opacity: 1;
+    transform: none;
+    transition: opacity 320ms ease 140ms, transform 520ms var(--ease-out) 140ms;
+  }
+  html[data-told] .story .beat[data-live] .beat-title ~ * {
+    transition-delay: 220ms;
+  }
+  html[data-told] .story .story-skip {
+    position: absolute;
+    right: 2rem;
+    bottom: 1.5rem;
+    display: inline-flex;
+    background: rgb(var(--color-bg));
+    opacity: 0;
+    transition: opacity var(--dur-3) ease;
+  }
+  html[data-told] :is(.story-view:has([data-live]) .story-skip, .story-skip:focus-visible) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  /* The figure stays where it is while the words under it leave, so they pass beneath its feet. */
+  html[data-told] [data-under] {
+    transition: opacity var(--dur-2) ease;
+  }
+  html[data-told] [data-away] {
+    opacity: 0;
+  }
+  html[data-told][data-stage="on"] [data-under] {
+    -webkit-mask-image: linear-gradient(transparent calc(var(--under, 0px) - 1.25rem), black var(--under, 0px));
+    mask-image: linear-gradient(transparent calc(var(--under, 0px) - 1.25rem), black var(--under, 0px));
+  }
+}
+
 .stage-toggle {
   @apply inline-flex items-center gap-2 rounded-md py-1.5 text-sm text-muted;
   transition: color var(--dur-2) ease;
@@ -128,16 +245,24 @@ html:not([data-stage="on"]) .stage-toggle {
   .beat {
     min-height: 84svh;
   }
+  /* In a story there are always some words under the scene. One that happens in stages takes longer to go by. */
+  .story .beat {
+    min-height: 68svh;
+  }
+  .story .beat[data-takes*=" "] {
+    min-height: 102svh;
+  }
   .beat > *,
   .beat[data-side="right"] > * {
     width: 100%;
     justify-self: start;
   }
-  /* Without WebGL the text needs no room for the scene. */
-  html[data-stage="off"] .beat {
-    min-height: 0;
-    padding-block: 3rem;
-  }
+}
+
+/* Without WebGL the text needs no room for the scene. */
+html[data-stage="off"] .beat.beat {
+  min-height: 0;
+  padding-block: 3rem;
 }
 
 /* Stills: for reduced motion, and for machines too slow to move the scene. */
@@ -159,9 +284,16 @@ html[data-stills] .stage-toggle {
 }
 
 @media print {
-  .beat {
+  .beat.beat.beat {
     min-height: 0;
     padding-block: 1.5rem;
+  }
+  /* On paper every count is finished: show the number that is read aloud. */
+  .tally > .sr-only {
+    all: unset;
+  }
+  .tally > [data-tally] {
+    display: none;
   }
   .stage-toggle {
     display: none;

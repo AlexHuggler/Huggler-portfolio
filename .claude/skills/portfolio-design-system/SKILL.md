@@ -20,6 +20,14 @@ numbers earn trust. Never trade the second for the first.
 - **The detailed version (`/story`) is for engineers.** The whole career,
   systems, evidence and stack live there, on the project pages and in
   `/evidence`. New technical depth goes there, never on the home page.
+- **The home page is one story**, told by one set of bars: the $900K falls
+  apart into a crowd that all looks the same (fraud hides), alerts search it
+  and the flagged accounts stand up and are counted, 400 hours of work stack up
+  and clear away, and it ends on "$???K", a number the reader can fill in. Each
+  move does what its words say. A new beat has to earn its place in that line.
+- The $900K and the 1,200 flagged accounts come from **two different systems**
+  on the résumé. The bars run from one to the other, so the words must keep
+  them apart ("a second system, beside the one that saves $900K").
 - A project's `plain` frontmatter line is its description for the first
   reader; `problem`, `approach` and `tagline` are for the second.
 
@@ -121,15 +129,33 @@ Rules:
   Several on a page make a scroll story; one holds still. `data-cue` previews
   a scene on hover or focus. `data-over` stands the scene on its words (the
   element marked `data-ground`) and scrolls it away with them.
-- **Figures.** `money`, `accounts` and `hours` spell out the number they
-  count, one bar per thing. Keep the typed number in the page as well: it is
-  what people see before the stage loads, without WebGL, and in a screen
-  reader. Text and bars both come from `src/data/stage.ts`.
+- **Figures.** `money` and `accounts` spell out the number they count, one bar
+  per thing; `yours` is the same figure with the digits left open. Keep the
+  typed number in the page as well (`home/Figure.astro`, cut from the same
+  outline): it is what people see before the stage loads and without WebGL, and
+  the heading carries it for screen readers. Text and bars both come from
+  `src/data/stage.ts`.
+- **Moves that mean something.** Between two scenes bars simply fly, unless the
+  pair is listed in `MOVES` (`stage.ts`): then `shaders.ts` has a move for it
+  (falls apart, is searched, is counted, stacks up, is gone). Give a bar the
+  same index in every scene of a story and it can be followed all the way.
+- **Told on the spot.** Inside `[data-story]` the words stay put above the
+  scene and change with it while the page scrolls past (`data-told`, set by
+  `director.ts` when the window is at least 900 by 560 and motion is welcome).
+  Everywhere else the same markup is told down the page. `pace` in
+  `src/data/stage.ts` says how far the reader scrolls before and during each
+  scene; `data-cue` when the words change. Words and bars never share a place:
+  words leave before bars arrive, and wait until they have gone.
+- **Captions that count** (`tally` on `Beat.astro`) follow the bars exactly:
+  the scene itself says when each one has stood up or gone (`tallies`). Screen
+  readers and print always get the whole number.
 - **Layers.** `.act` is transparent and plays in front of the stage; `.sheet`
   is opaque and slides over it. Below 900px the scene takes the top half and
   the text scrolls underneath, so the two never overlap.
-- **Motion.** Bars move only while the reader scrolls, points or changes page.
-  The one looping motion is the opening tower; wherever it plays, include
+- **Motion.** Bars move only while the reader scrolls, points or changes page;
+  scrolling back plays it backwards. Nothing moves while there is something new
+  to read, and nothing is worth waiting for: a fast scroll catches up within a
+  second. The one looping motion is the opening tower; wherever it plays, include
   `shared/StageToggle.astro`. Reduced motion, slow machines and machines
   without a graphics chip get one still per scene behind a short fade.
 - **It is an extra.** It loads after the page, when the browser is idle, and
