@@ -15,8 +15,8 @@
  *   settled, holds still with reduced motion or without a GPU, survives navigation, and every
  *   page with a scene reads complete without WebGL;
  * - the home page's story: one set of words at a time where it is told on the
- *   spot, all of them down the page everywhere else, and captions that finish
- *   their count;
+ *   spot, all of them down the page everywhere else, captions that finish
+ *   their count, and an ending that spells the name (in type everywhere else);
  * - print: /resume fits in two pages, and the home page prints whole;
  * - optional screenshots at 375/768/1280/1440 in both themes.
  *
@@ -405,6 +405,18 @@ console.log("\n# 3D stage");
     }
     const [flagged, hours] = await tallies(page);
     flagged === "1,200+" && hours === "0" ? ok("captions finish their count") : fail(`captions stop at ${flagged} accounts and ${hours} hours`);
+    // The last number waits for its words to leave, then its bars spell the name.
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    const ended = await rests(page);
+    await page.waitForTimeout(900);
+    const end = await page.evaluate(() => ({
+      type: getComputedStyle(document.querySelector("[data-site-footer] [data-figure]")).opacity,
+      question: getComputedStyle(document.querySelector("#contact [data-under]")).opacity,
+      line: document.querySelector("[data-site-footer] [data-ground]").getBoundingClientRect().bottom < innerHeight,
+    }));
+    ended && end.type === "0" && end.question === "0" && end.line
+      ? ok("the story ends on the name, in bars")
+      : fail(`end of the story: ${JSON.stringify({ ended, ...end })}`);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     const home = await rests(page);
     await page.waitForTimeout(600);
@@ -425,6 +437,11 @@ console.log("\n# 3D stage");
     await stageOn(page);
     const told = await page.evaluate(() => document.documentElement.hasAttribute("data-told"));
     const list = await words(page);
+    const name = await page.evaluate(() => {
+      const el = document.querySelector("[data-site-footer] [data-coda]");
+      return [...el.querySelectorAll("[data-figure]")].some((f) => f.getBoundingClientRect().width > innerWidth * 0.8 && getComputedStyle(f).opacity === "1");
+    });
+    name ? ok(`footer on ${why}: the name is type, as wide as the page`) : fail(`footer on ${why}: the name can't be seen`);
     !told && list.length > 0 && list.every((w) => w.seen)
       ? ok(`story on ${why}: told down the page, nothing hidden`)
       : fail(`story on ${why}: ${JSON.stringify({ told, list })}`);

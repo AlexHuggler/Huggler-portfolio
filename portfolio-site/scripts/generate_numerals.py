@@ -20,7 +20,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 SITE = Path(__file__).resolve().parent.parent
 FONT = SITE / "node_modules/@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2"
 OUT = SITE / "src/scripts/stage/glyphs.json"
-CHARS = "0123456789$KM,.+%?"
+CHARS = "0123456789$KM,.+%? AEGHLRUX"  # figures, and the letters of the name in the footer
 CUT = {"wdth": 92, "wght": 800}  # a little narrower and heavier than the headings
 # In 3D the figures stand on a floor, so nothing may hang below the baseline:
 # the dollar sign is fitted to the height of the digits, the comma is lifted.
@@ -57,7 +57,7 @@ for ch in CHARS:
     name = cmap[ord(ch)]
     box = BoundsPen(glyphs)
     glyphs[name].draw(box)
-    _, low, _, high = box.bounds
+    _, low, _, high = box.bounds or (0, 0, 0, cap)  # a space has none
     scale, up = (1, 1), 0
     if ch in FIT:
         scale, up = (0.94, cap / (high - low)), -low

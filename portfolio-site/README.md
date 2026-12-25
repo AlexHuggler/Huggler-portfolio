@@ -66,6 +66,7 @@ not measured.
 | --- | --- |
 | Site name, links, résumé path | `src/site.config.ts` |
 | Home page (plain words, for recruiters) | `src/pages/index.astro` |
+| The end of every page: the name and the line under it | `src/components/Footer.astro` |
 | The detailed version (for engineers) | `src/pages/story.astro` + `src/components/home/*` |
 | 3D scenes: what they count and their captions | `src/data/stage.ts` |
 | 3D scenes: how the bars stand | `src/scripts/stage/formations.ts` |
@@ -96,6 +97,7 @@ scene is about is in ink, the colour of the words; the rest is plain plates.
 | `crowd`, `found`, `accounts` | 1,200 flagged accounts: hidden, standing up, counted (the crowd isn't to scale) | `src/data/experience.ts` |
 | `days`, `free` | 400 hours of manual work removed a month, in stacks of eight | `src/data/experience.ts` |
 | `yours` | nothing yet: the same 900 bars as `money`, with the digits left open | `src/data/stage.ts` |
+| `name` | the same 900 bars once more, spelling the name in the footer | `src/site.config.ts` |
 | `tower`, `finish` | the 5,040 bars themselves | `BARS` in `formations.ts` |
 | `three`, `forecasts` | leadership forecasts, 3 then 25 (the curves are illustrative) | `src/data/experience.ts` |
 | `field` | 1,200 accounts surfaced | `src/data/experience.ts` |
@@ -103,7 +105,7 @@ scene is about is in ink, the colour of the words; the rest is plain plates.
 | `tiers` | rows in Bronze, Silver and Gold | `measured.json` |
 | `code` | lines of SQL and the ones with findings | `src/data/sqlopt/corpus.json` |
 
-Figures (`money`, `accounts`, `yours`) are spelled in bars. `numerals.ts` slices
+Figures (`money`, `accounts`, `yours`, `name`) are spelled in bars. `numerals.ts` slices
 the outline into rows and cuts the rows into exactly as many bars as it counts.
 
 An element with `data-scene` puts its scene on the stage; several on one page
@@ -113,7 +115,7 @@ study carries the bars over from the page before.
 
 ### The home page's story
 
-The first eight scenes in the table are one story, told by the same bars from
+The first nine scenes in the table are one story, told by the same bars from
 beginning to end. Where the window has room (900 by 560 or more), words and
 scene stay put while the page scrolls past; on phones, in short windows and
 with reduced motion the same beats follow each other down the page.

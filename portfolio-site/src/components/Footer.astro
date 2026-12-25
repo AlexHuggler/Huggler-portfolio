@@ -1,10 +1,33 @@
 ---
+/**
+ * The end of every page: a name, what it stands for, and how to get in touch.
+ *
+ * It reads the way the home page does, a big figure and the line that finishes
+ * it: "$900K saved from fraud every year at AT&T", then "Alex Huggler turns
+ * messy data into money and time saved." On the home page the bars of the
+ * number before it come together as the name (`built`), where there is room to
+ * tell the story on the spot. Everywhere else it is plain type, cut from the
+ * same outline.
+ */
 import { execSync } from "node:child_process";
 import { siteConfig } from "../site.config";
 import { measured, measuredLabel } from "../data/measured";
-import Mark from "./chrome/Mark.astro";
+import { keys } from "../data/stage";
+import { drawn } from "../scripts/stage/numerals";
+import Figure from "./home/Figure.astro";
 
-const columns = [
+interface Props {
+  /** The name is a scene on this page's stage. */
+  built?: boolean;
+}
+const { built = false } = Astro.props;
+
+const name = siteConfig.name.toUpperCase();
+// Phones get a line for each word, both in the same size.
+const words = name.split(" ");
+const longest = Math.max(...words.map((w) => drawn(w).width));
+
+const rows = [
   {
     label: "Work",
     links: [
@@ -17,14 +40,15 @@ const columns = [
   {
     label: "Explore",
     links: [
+      { href: "/about", label: "About" },
+      { href: "/resume", label: "Résumé" },
       { href: "/story", label: "The detailed version" },
       { href: "/visualizations", label: "Dashboards" },
       { href: "/evidence", label: "Evidence ledger" },
-      { href: "/about", label: "About" },
-      { href: "/resume", label: "Résumé" },
     ],
   },
 ];
+const shown = (url: string) => url.replace(/^https:\/\/(www\.)?/, "");
 
 let sha = "dev";
 try {
@@ -37,54 +61,59 @@ try {
 const year = new Date().getFullYear();
 ---
 
-<footer data-site-footer class="sheet border-t border-border">
-  <div class="container-page py-14 md:py-16">
-    <div class="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[1.6fr_1fr_1fr_1.2fr]">
-      <div class="col-span-2 md:col-span-1">
-        <p class="flex items-center gap-2.5 font-display text-base font-semibold tracking-tight">
-          <Mark class="h-[18px] w-auto" />
-          {siteConfig.name}
+<footer data-site-footer class:list={["foot", { built }]}>
+  <div class="signoff" data-scene={built ? "name" : undefined} data-side="left" data-over data-coda>
+    <div class="name-line container-page"><Figure text={name} /></div>
+    <div class="name-lines" aria-hidden="true">
+      {words.map((w) => <div style={`width: ${((drawn(w).width / longest) * 100).toFixed(2)}%`}><Figure text={w} /></div>)}
+    </div>
+    <div class="signoff-words container-page">
+      <div>
+        <p class="signoff-title display-1" data-ground>
+          <span class="sr-only">{siteConfig.name} </span>turns messy data into money and time saved.
         </p>
-        <p class="mt-4 max-w-xs text-sm leading-relaxed text-muted">
-          {siteConfig.title} in {siteConfig.location}. Open to senior data engineering and
+        <p class="lede mt-5">
+          Senior data engineer in {siteConfig.location}. Open to senior data engineering and
           analytics engineering roles.
         </p>
       </div>
-      {columns.map((col) => (
-        <nav aria-label={`Footer: ${col.label}`}>
-          <p class="text-sm font-medium">{col.label}</p>
-          <ul class="mt-3 text-sm">
-            {col.links.map((link) => (
-              <li><a href={link.href} class="footer-link">{link.label}</a></li>
-            ))}
-          </ul>
-        </nav>
-      ))}
       <div>
-        <p class="text-sm font-medium">Contact</p>
-        <ul class="mt-3 text-sm">
-          <li><a href={`mailto:${siteConfig.email}`} class="footer-link">{siteConfig.email}</a></li>
-          <li>
-            <a href={siteConfig.linkedin} target="_blank" rel="noopener noreferrer" class="footer-link">
-              LinkedIn<span class="sr-only"> (opens in new tab)</span>
-            </a>
-          </li>
-          <li>
-            <a href={siteConfig.github} target="_blank" rel="noopener noreferrer" class="footer-link">
-              GitHub<span class="sr-only"> (opens in new tab)</span>
-            </a>
-          </li>
-        </ul>
+        {built && <p class="key"><span>{keys.name}</span></p>}
+        <dl class="spec reach">
+          <dt>Email</dt>
+          <dd><a class="link" href={`mailto:${siteConfig.email}`}>{siteConfig.email}</a></dd>
+          <dt>LinkedIn</dt>
+          <dd>
+            <a class="link" href={siteConfig.linkedin} target="_blank" rel="noopener noreferrer">{shown(siteConfig.linkedin)}<span class="sr-only"> (opens in new tab)</span></a>
+          </dd>
+          <dt>GitHub</dt>
+          <dd>
+            <a class="link" href={siteConfig.github} target="_blank" rel="noopener noreferrer">{shown(siteConfig.github)}<span class="sr-only"> (opens in new tab)</span></a>
+          </dd>
+          <dt>Résumé</dt>
+          <dd><a class="link" href={siteConfig.resumePath}>Download the PDF</a></dd>
+        </dl>
       </div>
     </div>
+  </div>
 
-    <div class="mt-12 flex flex-col gap-2 border-t border-border pt-6 text-[13px] leading-relaxed text-muted md:flex-row md:justify-between md:gap-8">
+  <div class="foot-end container-page">
+    {rows.map((row) => (
+      <nav class="foot-row" aria-label={`Footer: ${row.label}`}>
+        <p>{row.label}</p>
+        <ul>
+          {row.links.map((link) => <li><a href={link.href} class="foot-link">{link.label}</a></li>)}
+        </ul>
+      </nav>
+    ))}
+    <div class="foot-row small">
+      <p>© {year}</p>
       <p>
-        © {year} {siteConfig.name}. Demo metrics were last measured in {measuredLabel()} on synthetic data (seed 42).
+        Demo metrics were last measured in {measuredLabel()} on synthetic data (seed 42).
         <a href="/evidence" class="link">How they're measured</a>
       </p>
-      <p>
-        <a href={`${siteConfig.githubRepo}/commit/${sha}`} target="_blank" rel="noopener noreferrer" class="hover:text-fg" title={`Built from commit ${sha}; measurements from ${measured.measuredOn}`}>
+      <p class="build">
+        <a href={`${siteConfig.githubRepo}/commit/${sha}`} target="_blank" rel="noopener noreferrer" class="foot-link" title={`Built from commit ${sha}; measurements from ${measured.measuredOn}`}>
           Build {sha}<span class="sr-only"> (opens in new tab)</span>
         </a>
       </p>
@@ -93,10 +122,156 @@ const year = new Date().getFullYear();
 </footer>
 
 <style>
-  .footer-link {
-    @apply inline-block py-1.5 text-muted;
+  /* Ordinary content that slides over the stage, like .sheet. */
+  .foot {
+    position: relative;
+    z-index: 3;
+    overflow: clip;
+    border-top: 1px solid rgb(var(--color-border));
+    background: rgb(var(--color-bg));
   }
-  .footer-link:hover {
-    @apply text-fg;
+  .signoff {
+    padding-top: clamp(3.5rem, 9svh, 6rem);
+  }
+  .foot :global(.figure) {
+    display: block;
+    width: 100%;
+    height: auto;
+    fill: currentColor;
+  }
+  .name-lines {
+    display: none;
+  }
+  .signoff-words {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 2rem clamp(2rem, 6vw, 6rem);
+    padding-top: clamp(1.75rem, 5svh, 3rem);
+  }
+  .signoff-title {
+    max-width: 13em;
+    font-size: clamp(2rem, min(3.7vw, 7svh), 4.25rem);
+  }
+  .foot :global(.lede) {
+    max-width: 36rem;
+  }
+  .reach {
+    gap: 0.65rem 1.25rem;
+  }
+  .reach dt,
+  .reach dd {
+    font-size: var(--step-0);
+    line-height: 1.4;
+  }
+  .reach dd {
+    overflow-wrap: anywhere;
+  }
+  .key {
+    margin-bottom: 1.25rem;
+  }
+
+  .foot-end {
+    padding-block: clamp(2.5rem, 7svh, 4.5rem) 2rem;
+  }
+  .foot-row {
+    display: flex;
+    gap: 0.25rem 2rem;
+    align-items: baseline;
+    padding-block: 0.6rem;
+    border-top: 1px solid rgb(var(--color-border));
+    font-size: 0.9375rem;
+    color: rgb(var(--color-muted));
+  }
+  .foot-row > :first-child {
+    flex: none;
+    width: 5rem;
+  }
+  .foot-row ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.75rem;
+  }
+  .foot-link {
+    display: inline-block;
+    padding-block: 0.375rem;
+    color: rgb(var(--color-fg));
+  }
+  .foot-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+  .small {
+    font-size: 0.8125rem;
+  }
+  .small .foot-link {
+    color: inherit;
+  }
+  .build {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  .key {
+    display: none;
+  }
+  /*
+   * Built out of bars, where the story is told on the spot: the name plays on
+   * the stage behind the page, and has the last screen to itself.
+   */
+  @media screen {
+    :global(html[data-told]) .foot.built {
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      min-height: 100svh;
+      border-color: transparent;
+      background: none;
+    }
+    :global(html[data-told]) .foot.built .signoff {
+      padding-top: 8.5rem; /* the menu, and room for the far end to rise */
+    }
+    :global(html[data-told]) .foot.built .signoff-words {
+      padding-top: 4rem;
+    }
+    :global(html[data-told]) .foot.built .key {
+      display: flex;
+    }
+    :global(html[data-told][data-stage="on"]) .foot.built :global(.figure) {
+      opacity: 0;
+      transition: opacity 600ms ease;
+    }
+  }
+  @media (max-width: 899px) {
+    .signoff-words {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .signoff-title {
+      font-size: clamp(2rem, 9vw, 3.5rem);
+    }
+    .foot :global(.lede) {
+      margin-top: 1rem;
+      font-size: 1rem;
+    }
+  }
+  @media (max-width: 639px) {
+    .name-line {
+      display: none;
+    }
+    .name-lines {
+      display: grid;
+      gap: 0.6rem;
+      padding-inline: 1.25rem;
+    }
+    .foot-row {
+      flex-wrap: wrap;
+      padding-block: 0.9rem;
+    }
+    .foot-row > :first-child {
+      width: 100%;
+    }
+    .build {
+      margin-left: 0;
+    }
   }
 </style>

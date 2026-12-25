@@ -143,7 +143,7 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN as
     <main id="main-content" class="flex-1 w-full" tabindex="-1">
       <slot />
     </main>
-    <Footer />
+    <Footer built={story} />
     <CommandPalette />
     <Toast />
     <script>

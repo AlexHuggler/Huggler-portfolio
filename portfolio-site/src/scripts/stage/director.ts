@@ -5,10 +5,12 @@
  * bars from one scene to the next; a page with one beat just holds its scene.
  * With data-over the scene stands on its words (the element marked
  * data-ground) instead of beside them, and scrolls away with them.
+ * With data-under on those words it waits where it is while they leave.
  *
  * Beats inside [data-story] can be told on the spot: the page scrolls past
  * while words and scene stay put and change (see .story in stage.css). Such a
- * beat can happen in several scenes, listed with their pace in data-takes.
+ * beat can happen in several scenes, listed with their pace in data-takes. A
+ * scene marked data-coda only plays on such a page: elsewhere it stays type.
  *
  * The canvas outlives page navigations (transition:persist in BaseLayout), so
  * opening a case study carries the bars over from wherever they were.
@@ -39,6 +41,8 @@ interface Spot {
   over: boolean;
   /** The words stay put above the scene while the page scrolls past. */
   told: boolean;
+  /** The scene waits where it stands while its own words leave, instead of riding up with them. */
+  waits: boolean;
   /** How far the page has scrolled when the scene is complete. */
   settled: number;
 }
@@ -60,8 +64,8 @@ const narrow = window.matchMedia("(max-width: 899px)");
 /** Room for words above a scene. Without it, or without motion, a story is told down the page. */
 const roomy = window.matchMedia(ROOMY);
 const NO_MASK: Frame["mask"] = [-1, -0.9, 1.9, 2];
-/** Wide, low scenes that spell out a number. A highlight crosses each one when it is complete. */
-const FIGURES = new Set<SceneName>(["flat", "money", "accounts", "yours"]);
+/** Wide, low scenes that spell something out. A highlight crosses each one when it is complete. */
+const FIGURES = new Set<SceneName>(["flat", "money", "accounts", "yours", "name"]);
 /** Scenes with no edges, that fill whatever they are given. */
 const WIDE = new Set<SceneName>(["field", "crowd", "found"]);
 
@@ -103,6 +107,9 @@ const calm = () => reduced.matches || weak;
 /** Scenes that stand on their words, which phones have no room for. */
 const stands = (s: Spot) => s.over && !narrow.matches;
 
+/** Whether it waits now: only where the page is told on the spot, and only the opening does so as a still. */
+const holds = (s: Spot) => told && s.waits && (s.settled <= 0 || !calm());
+
 /** Where a scene sits, given where its words are. */
 function frameFor(spot: Spot): Frame {
   const { scene, side, edge, top, left, bottom } = spot;
@@ -113,18 +120,19 @@ function frameFor(spot: Spot): Frame {
     return { x: tall ? 0.56 : 0.5, y: tall ? 0.62 : 0.55, w: WIDE.has(scene) ? 1.15 : 0.9, h: 0.74, mask: NO_MASK };
   }
   if (stands(spot)) {
-    // From just under the menu down to the words. It rides up with them,
-    // unless what follows is told on the spot: then it waits there to fall apart.
+    // From just under the menu down to the words. It rides up with them, or
+    // waits there for the next scene to take its bars.
     const tall = window.innerHeight;
-    const first = spot.settled <= 0;
-    const gone = first && told ? 0 : (calm() ? spot.settled : window.scrollY) / tall;
-    const head = (first ? 0 : spot.settled / tall) + 76 / tall;
+    const rides = !holds(spot);
+    const at = Math.max(0, spot.settled);
+    const gone = (rides ? (calm() ? at : window.scrollY) : Math.min(window.scrollY, at)) / tall;
+    const head = (at + 76) / tall;
     const foot = top - 0.03;
-    const rides = !(first && told);
     return {
       x: 0.493,
       y: (head + foot) / 2 - gone,
-      w: 0.92,
+      // The name fills the column its words are in; a number may reach past it.
+      w: scene === "name" ? Math.min(0.92, 1 - 2 * left) : 0.92,
       h: foot - head,
       stand: left,
       below: rides ? bottom - gone : undefined,
@@ -240,9 +248,14 @@ function measure() {
       // It comes together while its words arrive.
       const way = b.at - before.at;
       const [early, late] = narrow.matches ? [0.5, 0.08] : [0.66, 0.02];
-      b.move = [clamp(1 - (early * tall) / way), 1 - (late * tall) / way];
+      // The bars pass where the words before it were, so those have to be gone.
+      const free = holds(before) ? ((before.bottom - before.top) * tall) / way : 0;
+      b.move = [Math.max(free, clamp(1 - (early * tall) / way)), 1 - (late * tall) / way];
     }
   }
+  // The last scene is complete at the end of the page, however little there is below it.
+  const end = document.documentElement.scrollHeight - tall + focus();
+  if (beats.length > 1) beats[beats.length - 1].at = Math.min(beats[beats.length - 1].at, end);
   // The opening scene holds until the reader actually scrolls.
   if (beats.length) beats[0].at = told ? focus() : Math.max(beats[0].at, focus());
   if (host && stage) stage.resize(host.clientWidth, host.clientHeight, ratio);
@@ -261,7 +274,7 @@ function aim() {
   const next = beats[i + 1];
   goal = next ? i + clamp((y - beats[i].at) / (next.at - beats[i].at)) : Math.max(0, i);
   if (told) {
-    document.querySelector<HTMLElement>("[data-under]")?.style.setProperty("--under", `${Math.round(window.scrollY)}px`);
+    for (const b of beats) under(b)?.style.setProperty("--under", `${holds(b) ? Math.max(0, Math.round(window.scrollY - b.settled)) : 0}px`);
     // Until the bars are here, the words go by the scroll alone.
     if (!stage || calm()) speak(calm() ? Math.round(goal) : goal);
   }
@@ -293,10 +306,16 @@ function speak(p: number) {
   }
 }
 
-/** The opening words share their place with the bars, so on the way back up they wait until the figure stands again. */
+/** The words a waiting scene stands on. They pass beneath its feet as they leave. */
+const under = (b: Beat) => (b.waits ? b.el.querySelector<HTMLElement>("[data-under]") : null);
+
+/** They share their place with the bars, so on the way back up they wait until the figure stands again. */
 function clear() {
-  const busy = cut ? cut.from.told && cut.t < 0.6 : pos >= 1 || moved(pos, beats[1]) > 0.02;
-  document.querySelector("[data-under]")?.toggleAttribute("data-away", busy);
+  for (const [i, b] of beats.entries()) {
+    const u = pos - i;
+    const busy = cut ? cut.to === i && (cut.from.told || cut.from.scene === "name") && cut.t < 0.6 : u >= 1 || (u > 0 && moved(u, beats[i + 1]) > 0.02);
+    under(b)?.toggleAttribute("data-away", holds(b) && busy);
+  }
 }
 
 /** Captions that count: how many have stood up, how many hours are left. */
@@ -454,7 +473,7 @@ let hung: Spot | null = null; // the still on show
 /** A still that stands on its words has to be carried along when they scroll. */
 function carry() {
   if (!host) return;
-  const rides = hung && stands(hung) && !(told && hung.settled <= 0);
+  const rides = hung && stands(hung) && !holds(hung);
   host.style.transform = rides ? `translateY(${Math.round(hung!.settled - window.scrollY)}px)` : "";
 }
 function still() {
@@ -532,8 +551,10 @@ function cast() {
   told = tell(document);
   live?.removeAttribute("data-live");
   live = null;
-  document.querySelector("[data-under]")?.removeAttribute("data-away");
+  document.querySelectorAll("[data-under]").forEach((el) => el.removeAttribute("data-away"));
   beats = Array.from(document.querySelectorAll<HTMLElement>("[data-scene]")).flatMap((el) => {
+    // Plain type wherever the story isn't told on the spot.
+    if (!told && el.hasAttribute("data-coda")) return [];
     const spot: Beat = {
       el,
       scene: el.dataset.scene as SceneName,
@@ -544,6 +565,7 @@ function cast() {
       bottom: 1,
       over: el.hasAttribute("data-over"),
       told: told && !!el.closest("[data-story]"),
+      waits: !!el.querySelector("[data-under]"),
       settled: 0,
       at: 0,
       move: [0.2, 0.8],

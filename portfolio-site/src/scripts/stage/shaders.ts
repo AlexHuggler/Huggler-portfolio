@@ -60,7 +60,7 @@ vec4 qmat(mat3 m) {
 vec3 spin(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 
 Bar stored(int scene, int id) {
-  ivec2 at = ivec2(id % 128, (scene * uRows + id / 128) * 3);
+  ivec2 at = ivec2(id % 256, (scene * uRows + id / 256) * 3);
   vec4 a = texelFetch(uData, at, 0);
   vec4 q = texelFetch(uData, at + ivec2(0, 1), 0);
   vec4 m = texelFetch(uData, at + ivec2(0, 2), 0);

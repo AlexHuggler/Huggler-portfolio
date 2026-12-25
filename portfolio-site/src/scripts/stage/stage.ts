@@ -126,6 +126,7 @@ const FLOORS: Record<SceneName, [number, number, number]> = {
   days: [-0.04, 0.8, 0.014],
   free: [-0.04, 0.8, 0.014],
   yours: [-0.02, 0.8, 0.02],
+  name: [-0.02, 0.8, 0.02],
 };
 /**
  * Moves that mean something, each with its own way of moving (shaders.ts).

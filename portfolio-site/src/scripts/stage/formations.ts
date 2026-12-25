@@ -11,7 +11,7 @@ import { ROW, figure, type Slab } from "./numerals";
 
 /** 7! bars. Divides evenly by almost everything the scenes need. */
 export const BARS = 5040;
-export const TEX_W = 128;
+export const TEX_W = 256; // stored() in shaders.ts knows it too
 const ROWS = Math.ceil(BARS / TEX_W);
 const TEXELS = 3; // position+length, rotation, metal+occlusion+order+scale
 
@@ -59,11 +59,11 @@ export interface StageData {
 export const SCENES = [
   "tower", "three", "forecasts", "field", "wall", "tiers", "code", "finish", "tests",
   // The home page's story, in order. A bar keeps its number all the way through.
-  "flat", "money", "crowd", "found", "accounts", "days", "free", "yours",
+  "flat", "money", "crowd", "found", "accounts", "days", "free", "yours", "name",
 ] as const;
 export type SceneName = (typeof SCENES)[number];
 /** Scenes that spell out a figure in bars. */
-export type FigureScene = "money" | "accounts" | "yours";
+export type FigureScene = "money" | "accounts" | "yours" | "name";
 
 export interface View {
   target: Vec3;
@@ -98,6 +98,7 @@ export const VIEWS: Record<SceneName, View> = {
   days: { target: [0, 0, 0], az: -24, el: 24, w: 26, h: 10, r: 16 },
   free: { target: [0, 0, 0], az: -14, el: 30, w: 26, h: 10, r: 16 },
   yours: { target: [0, 0, 0], az: -20, el: 9, w: 20, h: 6, r: 14 },
+  name: { target: [0, 0, 0], az: -13, el: 8, w: 20, h: 3, r: 14 },
 };
 
 /** Where the line of light that searches the crowd starts and stops, from left to right. */
@@ -404,7 +405,7 @@ function finish(put: PutFn) {
  * It pauses (yields) between its parts, so a slow phone never freezes.
  */
 function* story(put: PutFn, d: StageData, views: Record<SceneName, View>, tallies: Tallies) {
-  const [FLAT, MONEY, CROWD, FOUND, ACCOUNTS, DAYS, FREE, YOURS] = [9, 10, 11, 12, 13, 14, 15, 16];
+  const [FLAT, MONEY, CROWD, FOUND, ACCOUNTS, DAYS, FREE, YOURS, NAME] = [9, 10, 11, 12, 13, 14, 15, 16, 17];
   const rand = prng(17);
   const wobble = () => (rand() - 0.5) * 2;
   const gone = { scale: 0, order: 0.1 };
@@ -563,4 +564,12 @@ function* story(put: PutFn, d: StageData, views: Record<SceneName, View>, tallie
     const open = text[s.char] === "?";
     stand([YOURS], same[k], s, { metal: open ? METAL.plain : METAL.ink, ao: open ? -1 : 1, order: s.at * 0.5 + s.up * 0.36 + rand() * 0.14 });
   });
+
+  // And who to ask: the same bars once more, now spelling a name.
+  yield;
+  const name = cutOut("name", 2);
+  for (let i = 0; i < BARS; i++) put(NAME, i, 0, -4, 0, gone);
+  [...name.slabs]
+    .sort((a, b) => a.at - b.at)
+    .forEach((s, k) => stand([NAME], same[k], s, { order: s.at * 0.62 + s.up * 0.24 + rand() * 0.14 }));
 }

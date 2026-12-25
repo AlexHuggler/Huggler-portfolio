@@ -2,6 +2,21 @@
 
 All notable changes to the portfolio site. Versions follow `package.json`.
 
+## 0.6.0 — 2026-12-25
+
+Every page now ends on a name.
+
+- **The footer** is a figure and the line that finishes it, like the first
+  screen: "ALEX HUGGLER turns messy data into money and time saved." Email,
+  LinkedIn, GitHub and the résumé sit beside it, spelled out, and the links to
+  the rest of the site are two short rows.
+- **On the home page the story ends there.** The last number, "$???K", waits
+  while its words leave. Then its 900 bars, the ones that spelled "$900K" at the
+  top, come down and spell the name: the question gets its answer.
+- On other pages, on phones, in short windows, with reduced motion and without
+  WebGL the name is plain type, cut from the same outline. Phones get it in two
+  lines.
+
 ## 0.5.0 — 2026-12-25
 
 One story instead of three numbers. The look of 0.4.1 stays as it was; what

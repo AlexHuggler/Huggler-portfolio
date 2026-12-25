@@ -7,6 +7,7 @@ import corpus from "./sqlopt/corpus.json";
 import { roles } from "./experience";
 import { evaluation } from "./measured";
 import { capitalize, inWords } from "../lib/words";
+import { siteConfig } from "../site.config";
 import { BARS, type CodeLine, type SceneName, type StageData } from "../scripts/stage/formations";
 
 /** A career figure as the résumé record words it. */
@@ -74,6 +75,7 @@ export const stageData: StageData = {
     money: { text: money, bars: saved },
     accounts: { text: worded("att-fraud", "anomalous accounts surfaced"), bars: surfaced },
     yours: { text: "$???K", bars: saved },
+    name: { text: siteConfig.name.toUpperCase(), bars: saved },
   },
   hours,
   workday: 8,
@@ -109,6 +111,7 @@ export const keys = {
   accounts: `${stageData.figures.accounts.text} accounts flagged. Each one is a bar. The flat plates are everyone else, and aren't to scale.`,
   days: `${hours} hours of manual work. One bar is one hour, and one stack is an eight-hour day.`,
   yours: "The same bars as the first number. The question marks are waiting for yours.",
+  name: `The same ${saved} bars as the ${money}.`,
 };
 /** Scenes a page can show: the ones with a key. */
 export type KeyedScene = keyof typeof keys;

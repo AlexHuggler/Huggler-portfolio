@@ -130,7 +130,8 @@ Rules:
   a scene on hover or focus. `data-over` stands the scene on its words (the
   element marked `data-ground`) and scrolls it away with them.
 - **Figures.** `money` and `accounts` spell out the number they count, one bar
-  per thing; `yours` is the same figure with the digits left open. Keep the
+  per thing; `yours` is the same figure with the digits left open, and `name`
+  spells the name in the footer with the same 900 bars. Keep the
   typed number in the page as well (`home/Figure.astro`, cut from the same
   outline): it is what people see before the stage loads and without WebGL, and
   the heading carries it for screen readers. Text and bars both come from
@@ -145,7 +146,11 @@ Rules:
   Everywhere else the same markup is told down the page. `pace` in
   `src/data/stage.ts` says how far the reader scrolls before and during each
   scene; `data-cue` when the words change. Words and bars never share a place:
-  words leave before bars arrive, and wait until they have gone.
+  words leave before bars arrive, and wait until they have gone. A scene that
+  stands on its words waits for them to leave with `data-under`; one that ends
+  the page after the story (`data-coda`, the footer) plays only on such a page.
+- **The footer is a signature**, the same on every page: the name as a figure,
+  the line that finishes the sentence, and where to write. Keep it to that.
 - **Captions that count** (`tally` on `Beat.astro`) follow the bars exactly:
   the scene itself says when each one has stood up or gone (`tallies`). Screen
   readers and print always get the whole number.
