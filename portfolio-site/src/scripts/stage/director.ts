@@ -127,13 +127,14 @@ function rgb(name: string): RGB {
   return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
-/** Metals and lights come from the tokens in global.css, like every other colour. */
+/** Tones, metals and lights come from the tokens in global.css, like every other colour. */
 function palette(): Palette {
   const levels = getComputedStyle(root).getPropertyValue("--light-levels").trim().split(/\s+/).map(Number);
   const [sky, ground, horizon, key, strip, rim, fill, shadow] = levels;
   return {
-    metals: [rgb("--metal-raw"), rgb("--metal-bronze"), rgb("--metal-silver"), rgb("--metal-gold")],
-    bullion: rgb("--metal-bullion"),
+    ink: rgb("--bar-ink"),
+    plain: rgb("--bar-plain"),
+    metals: [rgb("--metal-bronze"), rgb("--metal-silver"), rgb("--metal-gold")],
     sky: rgb("--light-sky"),
     ground: rgb("--light-ground"),
     horizon: rgb("--light-horizon"),
@@ -409,7 +410,7 @@ function bind() {
       // Arriving from another page: carry the bars over from the last scene.
       cut = { from: shown, to: first, t: 0, secs: 1.5 };
     } else if (!calm() && !shown && opening.scene === "money") {
-      // The first thing anyone sees: loose metal pulling itself into the figure.
+      // The first thing anyone sees: loose plates pulling themselves into the figure.
       cut = { from: { ...opening, scene: "loose" }, to: first, t: 0, secs: 2.4 };
     }
     pos = goal;
@@ -501,6 +502,7 @@ function watchPage(signal: AbortSignal) {
     const on = () => {
       const key = document.querySelector("[data-stage-key] span");
       if (key && el.dataset.cueKey) key.textContent = el.dataset.cueKey;
+      beats[0].el.dataset.scene = el.dataset.cue; // its key wears the scene's colours
       cue(el.dataset.cue as SceneName);
     };
     el.addEventListener("pointerenter", on, { signal });

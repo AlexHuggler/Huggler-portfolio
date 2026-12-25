@@ -2,6 +2,32 @@
 
 All notable changes to the portfolio site. Versions follow `package.json`.
 
+## 0.4.1 — 2026-12-24
+
+Ink instead of gold. The bars are drawn in the colour of the words, so the big
+number reads as part of its sentence. No word, number or layout changed apart
+from five captions that named a colour.
+
+### The 3D stage
+
+- **Two tones, one rule.** What a scene is about is in ink (`--bar-ink`);
+  everything around it is plain plates (`--bar-plain`). Ink is deep petrol on
+  a light page and silver on a dark one, as the type is.
+- The finish is satin instead of polished: softer reflections, light that
+  falls off toward the floor, a bright line only on the upper edges, and a
+  sheen instead of a flash when a figure is complete.
+- In the opening, plain plates turn to ink as they lock into place. The tower
+  at the top of `/story` does the same.
+- Only the lakehouse scene keeps bronze, silver and gold, in calmer shades,
+  because those are the names of its layers. Bars change finish in flight, one
+  by one.
+
+### The rest of the site
+
+- The mark and icons are two bars in ink and one in verdigris.
+- Captions no longer name a colour, which would be wrong in one of the themes.
+- New link-preview image.
+
 ## 0.4.0 — 2026-12-24
 
 A home page anyone can follow in ten seconds. It leads with one result, the

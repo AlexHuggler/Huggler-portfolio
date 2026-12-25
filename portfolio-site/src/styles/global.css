@@ -17,8 +17,8 @@
    * properties at runtime — change them here, everything follows.
    * Every text-bearing token below holds WCAG AA (4.5:1) on bg, surface and
    * surface-2 in its mode. Chart series are CVD-validated; keep their order.
-   * The palette comes from the metals the 3D scene is made of: silver and deep
-   * petrol grounds, verdigris (the patina on bronze) for links and controls.
+   * The palette is ink on brushed silver, or silver on deep petrol, with
+   * verdigris (the patina on bronze) for links and controls.
    */
   :root {
     color-scheme: light;
@@ -68,12 +68,14 @@
     --step-4: clamp(2.125rem, 1.7rem + 1.9vw, 3.5rem);
     --step-5: clamp(2.375rem, 1.55rem + 3.35vw, 4.75rem);
 
-    /* The 3D stage (scripts/stage). Metals and studio lights, read at runtime. */
-    --metal-raw: #7d878a;
-    --metal-bronze: #b97345;
+    /* The 3D stage (scripts/stage), read at runtime. Bars are drawn in the ink
+       the words are printed in, among plain plates. The metals are for the one
+       scene about layers called Bronze, Silver and Gold. Then the studio lights. */
+    --bar-ink: #173235;
+    --bar-plain: #dce1e2;
+    --metal-bronze: #a07a5f;
     --metal-silver: #dce1e2;
-    --metal-gold: #f6b85a;
-    --metal-bullion: #ffcd6e;
+    --metal-gold: #dcc088;
     --light-sky: #ffffff;
     --light-ground: #46534f;
     --light-horizon: #ffffff;
@@ -133,11 +135,11 @@
     --shadow-2: 0 10px 24px -10px rgb(var(--color-shadow) / 0.6);
     --shadow-3: 0 30px 60px -20px rgb(var(--color-shadow) / 0.75);
 
-    --metal-raw: #7b878a;
-    --metal-bronze: #c47d50;
+    --bar-ink: #d4dedd;
+    --bar-plain: #2f4649;
+    --metal-bronze: #a07a5f;
     --metal-silver: #dde4e5;
-    --metal-gold: #ffc46c;
-    --metal-bullion: #ffcd6e;
+    --metal-gold: #e2c78e;
     --light-sky: #d6e0e0;
     --light-ground: #10282a;
     --light-horizon: #bcd2cf;

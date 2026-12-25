@@ -10,11 +10,13 @@ import { BAR_FRAG, BAR_VERT, FLOOR_FRAG, FLOOR_VERT, SHADOW_FRAG, SHADOW_VERT } 
 
 export type RGB = [number, number, number];
 
-/** Lighting and metal colours, in sRGB 0..1 (converted to linear on upload). */
+/** Lighting and bar colours, in sRGB 0..1 (converted to linear on upload). */
 export interface Palette {
-  metals: [RGB, RGB, RGB, RGB];
-  /** Gold for the polished scenes. */
-  bullion: RGB;
+  /** What a scene is about, and everything around it. */
+  ink: RGB;
+  plain: RGB;
+  /** Bronze, silver, gold: for the scene about layers with those names. */
+  metals: [RGB, RGB, RGB];
   sky: RGB;
   ground: RGB;
   horizon: RGB;
@@ -59,7 +61,7 @@ export interface Shot {
   /** Extra camera turn in degrees. */
   yaw: number;
   pitch: number;
-  /** A highlight passing over polished bars, 0 at the left of the window and 1 at the right. */
+  /** A highlight passing over the bars, 0 at the left of the window and 1 at the right. */
   glint: number;
   frameA: Frame;
   frameB: Frame;
@@ -109,8 +111,8 @@ const FLOORS: Record<SceneName, [number, number, number]> = {
   accounts: [-0.09, 0.8, 0.012],
   hours: [-0.02, 0.8, 0.02],
 };
-/** Scenes whose bars are polished like bullion. */
-const POLISHED = new Set<SceneName>(["loose", "money", "accounts", "hours", "finish"]);
+/** Scenes drawn in metal. All the others are in ink and plain plates. */
+const METALLIC = new Set<SceneName>(["tiers"]);
 /** Height range over which a scene dissolves into the page at the bottom. */
 const DISSOLVE: Partial<Record<SceneName, [number, number]>> = { tower: [-8.6, -4.6], finish: [-8.8, -5.2] };
 
@@ -239,6 +241,7 @@ export class Stage implements Renderer {
       gl.uniform1f(this.loc(p, "uTime"), s.time);
       gl.uniform1f(this.loc(p, "uAspect"), aspect);
       gl.uniform4f(this.loc(p, "uPointer"), s.pointer[0] * aspect, s.pointer[1], s.pointer[2], 0.46);
+      gl.uniform2f(this.loc(p, "uToned"), +!METALLIC.has(s.a), +!METALLIC.has(s.b));
       gl.uniformMatrix4fv(this.loc(p, "uCam"), false, cam);
       gl.uniformMatrix4fv(this.loc(p, "uSun"), false, sun);
     };
@@ -297,9 +300,9 @@ export class Stage implements Renderer {
     const [da, db] = [DISSOLVE[s.a] ?? [-60, -50], DISSOLVE[s.b] ?? [-60, -50]];
     gl.uniform4f(this.loc(this.bars, "uFade"), dist * 1.12, dist * 2.1, mix(da[0], db[0], e), mix(da[1], db[1], e));
     gl.uniform4fv(this.loc(this.bars, "uMask"), mask);
-    gl.uniform3fv(this.loc(this.bars, "uBullion"), linear(p.bullion));
+    gl.uniform3fv(this.loc(this.bars, "uPlain"), linear(p.plain));
+    gl.uniform3fv(this.loc(this.bars, "uInk"), linear(p.ink));
     gl.uniform1f(this.loc(this.bars, "uGlint"), s.glint);
-    gl.uniform1f(this.loc(this.bars, "uPolish"), mix(+POLISHED.has(s.a), +POLISHED.has(s.b), e));
     gl.uniform1f(this.loc(this.bars, "uWide"), this.gl.canvas.width);
     gl.drawElementsInstanced(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0, BARS);
 

@@ -39,12 +39,12 @@ can compose alpha (`rgb(var(--color-accent) / 0.4)`).
   Diagrams (`diagrams/ArchitectureDiagram.astro`) are SVG styled with token
   classes. `npm run validate` fails the build on a hex or `rgba(` in
   components, pages or layouts (`viz/theme.ts` fallbacks excepted).
-- The palette comes from the metals the 3D scene is built from: brushed
-  silver ground in light mode, deep petrol in dark, and **verdigris** (the
-  patina on bronze) for links and controls. Bronze, silver and gold belong to
-  the scene, the medallion tiers and the bar markers. There are no brand
-  gradients, glows, grids or grain; don't bring them back.
-- The mark is three bars, the top one not lined up yet
+- The palette is ink on brushed silver in light mode, silver on deep petrol in
+  dark, and **verdigris** (the patina on bronze) for links and controls.
+  Bronze, silver and gold are names of data layers here, never decoration:
+  they belong to the medallion scene and tiers and nowhere else. There are no
+  brand gradients, glows, grids or grain; don't bring them back.
+- The mark is two bars in ink and a verdigris one not lined up yet
   (`components/chrome/Mark.astro`, same drawing in `public/favicon.svg`).
 - `accent` is for fills/buttons; `accent-fg` is for text and links (it holds
   contrast on the page background). Don't swap them.
@@ -57,7 +57,9 @@ can compose alpha (`rgb(var(--color-accent) / 0.4)`).
 | Elevation | `--shadow-2`, `--shadow-3` (tinted by `--color-shadow`) | only things that float: menus, toasts, dialogs. Cards are flat plates with a hairline edge |
 | Motion | `--ease-out`, `--dur-1..3` | every transition; motion transitions are dropped under reduced motion |
 | Tiers | `--tier-bronze/silver/gold` | medallion layers only, as text and marks |
-| Metals and lights | `--metal-raw/bronze/silver/gold`, `--metal-bullion` (polished gold), `--light-*`, `--light-levels` | the 3D stage reads these at runtime; `.key` and the bar markers use the metals |
+| Bars | `--bar-ink`, `--bar-plain` | the two tones every scene is drawn in; `.key` and the bar markers use the ink |
+| Metals | `--metal-bronze/silver/gold` | the `tiers` scene and its key |
+| Studio lights | `--light-*`, `--light-levels` | read by the 3D stage at runtime, like the bar colours |
 | Second accent text | `--color-accent-2-fg` | bronze text that holds contrast |
 | Solid fill for white text | `--color-accent-solid` | primary buttons, skip link (white holds 5.5:1 in both modes) |
 | Corners | Tailwind `rounded-*` (1–8px, overridden in `tailwind.config.mjs`) | tight, like cut metal; `rounded-full` only for real circles |
@@ -89,7 +91,7 @@ imported at the top of `global.css`.
 
 ## The 3D stage
 
-One WebGL2 canvas (`#stage` in `BaseLayout.astro`) draws 5,040 metal bars and
+One WebGL2 canvas (`#stage` in `BaseLayout.astro`) draws 5,040 bars and
 survives page navigation, so the bars carry over from page to page. No 3D
 library; the whole thing is `src/scripts/stage/`:
 
@@ -109,6 +111,11 @@ Rules:
   hold the captions. Each scene is shown with its key ("one bar is …"). A bar
   count that isn't a real count, or a scene without a key, breaks the promise
   the home page makes.
+- **Two tones.** What a scene is about is in ink, the colour of the words;
+  everything around it is plain plates. Ink is dark on a light page and pale
+  on a dark one, so a caption must never name a colour: say "the ones that
+  step out", not "the dark ones". The one exception is `tiers`, which is about
+  layers called Bronze, Silver and Gold (`METALLIC` in `stage.ts`).
 - **To use a scene**, put `data-scene` (and `data-side`, the side the words are
   on) on an element, or use `home/Beat.astro` / `shared/PageHeader.astro`.
   Several on a page make a scroll story; one holds still. `data-cue` previews

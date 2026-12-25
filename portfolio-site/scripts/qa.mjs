@@ -371,7 +371,7 @@ console.log("\n# 3D stage");
     (await rests(page)) ? ok("and then comes to rest on its own") : fail("frames are still drawn once the figure is built");
     const after = await figure();
     before === "1" && after === "0"
-      ? ok("the typed figure shows until the metal one takes over")
+      ? ok("the typed figure shows until the 3D one takes over")
       : fail(`typed figure: opacity ${before} before the stage, ${after} after`);
     await page.evaluate(() => document.querySelector('[data-scene="hours"]').scrollIntoView({ block: "center", behavior: "instant" }));
     (await framesIn(page, 1000)) > 0 && (await rests(page))

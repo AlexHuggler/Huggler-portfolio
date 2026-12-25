@@ -9,17 +9,16 @@ import { keys, type KeyedScene } from "../../data/stage";
 interface Props {
   scene: KeyedScene;
   side?: "left" | "right";
-  metal?: "raw" | "bronze" | "silver" | "gold";
   title?: string;
   class?: string;
 }
-const { scene, side = "left", metal = "gold", title, class: className } = Astro.props;
+const { scene, side = "left", title, class: className } = Astro.props;
 ---
 
 <article class:list={["beat", className]} data-scene={scene} data-side={side}>
   <div>
     {title && <h3 class="beat-title">{title}</h3>}
     <slot />
-    <p class="key mt-8" data-metal={metal}><span>{keys[scene]}</span></p>
+    <p class="key mt-8"><span>{keys[scene]}</span></p>
   </div>
 </article>

@@ -6,7 +6,7 @@
  *   .sheet   ordinary content that slides over it (opaque)
  *
  * On wide screens the scene fills the viewport behind the text. On narrow ones
- * it takes the top half and the text scrolls underneath, so words and metal
+ * it takes the top half and the text scrolls underneath, so words and bars
  * never sit on top of each other.
  */
 #stage {
@@ -73,13 +73,20 @@
   height: 8px;
   margin-top: 0.42em;
   border-radius: 1px;
-  background: var(--bar, var(--metal-gold));
+  background: var(--bar, var(--bar-ink));
 }
-.key[data-metal="raw"] { --bar: var(--metal-raw); }
-.key[data-metal="bronze"] { --bar: var(--metal-bronze); }
-.key[data-metal="silver"] { --bar: var(--metal-silver); }
-:root:not(.dark) .key[data-metal="silver"]::before {
-  box-shadow: inset 0 0 0 1px rgb(var(--color-border-strong));
+/* The one scene drawn in metal shows all three. On a light page silver needs
+   to be a shade darker than the page to be seen. */
+[data-scene="tiers"] .key {
+  --bar: linear-gradient(
+    90deg,
+    var(--metal-bronze) 0 8px, transparent 0 9px,
+    var(--silver, rgb(var(--color-border-strong))) 0 17px, transparent 0 18px,
+    var(--metal-gold) 0
+  );
+}
+:root.dark [data-scene="tiers"] .key {
+  --silver: var(--metal-silver);
 }
 
 .stage-toggle {

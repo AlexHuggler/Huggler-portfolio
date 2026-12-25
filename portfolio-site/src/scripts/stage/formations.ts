@@ -18,8 +18,13 @@ const TEXELS = 3; // position+length, rotation, metal+occlusion+order+scale
 /** Bar size: length, thickness, width. A row, cut from sheet metal. */
 export const BAR: Vec3 = [1, 0.07, 0.38];
 
-/** Metals are a scale the shader interpolates along. */
-export const METAL = { raw: 0, bronze: 1, silver: 2, gold: 3 } as const;
+/**
+ * What a bar is made of, on a scale the shader interpolates along. Scenes are
+ * drawn in two tones: ink for what the scene is about, plain plates for
+ * everything around it. The one exception is the scene about the layers that
+ * are called Bronze, Silver and Gold, which wears those metals.
+ */
+export const METAL = { bronze: 0, silver: 1, gold: 2, plain: 1, ink: 2 } as const;
 
 export interface CodeLine {
   /** Which query the line belongs to (0-based). */
@@ -115,7 +120,7 @@ export async function buildFormations(d: StageData): Promise<FormationTexture> {
   const data = new Float32Array(TEX_W * height * 4);
 
   const put = (scene: number, i: number, x: number, y: number, z: number, o: Put = {}) => {
-    const { q = Q0, len = 1, scale = 1, metal = 0, ao = 1, order = 0.5 } = o;
+    const { q = Q0, len = 1, scale = 1, metal = METAL.plain, ao = 1, order = 0.5 } = o;
     const row = scene * ROWS * TEXELS + Math.floor(i / TEX_W) * TEXELS;
     const at = (t: number) => ((row + t) * TEX_W + (i % TEX_W)) * 4;
     data.set([x, y, z, len], at(0));
@@ -165,13 +170,13 @@ function ribbons(put: PutFn, d: StageData) {
       continue;
     }
     const x = (s - (steps - 1) / 2) * dx;
-    // The last quarter is the forecast itself: gold, and tapering as it gets less certain.
+    // The last quarter is the forecast itself: in ink, and tapering as it gets less certain.
     const ahead = Math.max(0, (s - steps * 0.74) / (steps * 0.26));
     const at = (row: number, z: number, order: number, height = 1, width = 1.42, scale = 1) => {
       const y = curve(row, s) * height;
       const slope = Math.atan2((curve(row, s + 0.5) - curve(row, s - 0.5)) * height, dx);
       const q = qmul(axisAngle([0, 0, 1], slope), QY90);
-      return [x, y, z, { q, len: width * (1 - 0.62 * ahead), metal: ahead > 0 ? METAL.gold : METAL.bronze, order, scale }] as const;
+      return [x, y, z, { q, len: width * (1 - 0.62 * ahead), metal: ahead > 0 ? METAL.ink : METAL.plain, order, scale }] as const;
     };
     // The first few stand well apart; the full set closes ranks around them.
     const lane = r - mid;
@@ -204,9 +209,9 @@ function field(put: PutFn, d: StageData): number[] {
     if (score[i] >= cut) {
       standing.push(i);
       const k = (score[i] - cut) / (top - cut);
-      put(3, i, x, 0.62 + k * 2.6, z, { q: QZ90, metal: METAL.gold, order, len: 1 + k * 0.9 });
+      put(3, i, x, 0.62 + k * 2.6, z, { q: QZ90, metal: METAL.ink, order, len: 1 + k * 0.9 });
     } else {
-      put(3, i, x, 0, z, { metal: METAL.silver, ao: 0.8, order });
+      put(3, i, x, 0, z, { metal: METAL.plain, ao: 0.8, order });
     }
   }
   return standing;
@@ -231,7 +236,7 @@ function tests(put: PutFn, d: StageData, standing: number[]) {
       put(8, i, (project - (d.tests.length - 1) / 2) * apart, (r - tallest / 2 + 0.5) * rise, 0, {
         q: axisAngle([0, 1, 0], r * 0.14 + project * 0.8),
         scale: size,
-        metal: METAL.gold,
+        metal: METAL.ink,
         order: 0.1 + (r / tallest) * 0.8,
       });
     }
@@ -256,14 +261,14 @@ function wall(put: PutFn, d: StageData) {
     const y = ((rows - 1) / 2 - r) * 0.45;
     const order = (c / cols) * 0.55 + (r / rows) * 0.25 + rand() * 0.2;
     if (caught.has(i)) {
-      put(4, i, x, y, 1.1 + rand() * 1.5, { q: QX90, metal: METAL.gold, order });
+      put(4, i, x, y, 1.1 + rand() * 1.5, { q: QX90, metal: METAL.ink, order });
     } else {
-      put(4, i, x, y, 0, { q: QX90, metal: METAL.silver, ao: 0.85, order });
+      put(4, i, x, y, 0, { q: QX90, metal: METAL.plain, ao: 0.85, order });
     }
   }
 }
 
-/** Bronze, Silver and Gold at their real row counts, one block above the other. */
+/** Bronze, Silver and Gold at their real row counts, one block above the other, in those metals. */
 function tiers(put: PutFn, d: StageData) {
   const bronze = Math.round(d.bronze / d.rowsPerBar);
   const silver = Math.round(d.silver / d.rowsPerBar);
@@ -328,21 +333,20 @@ function code(put: PutFn, d: StageData) {
     origin[q] = [-0.4, y, 1.4];
     y -= size[q].lines * lead + gap;
   }
-  const flagged = new Set(d.code.filter((l) => l.hit).map((l) => l.q));
   d.code.forEach((l, i) => {
     const [ox, oy, oz] = origin[l.q];
     const len = Math.max(2, l.chars) * u;
     put(6, i, ox + l.indent * u + len / 2, oy - l.n * lead, oz + (l.hit ? 0.7 : 0), {
       q: QX90,
       len,
-      metal: l.hit ? METAL.gold : flagged.has(l.q) ? METAL.silver : METAL.raw,
+      metal: l.hit ? METAL.ink : METAL.plain,
       order: 0.15 + (l.n / 34) * 0.6,
     });
   });
   for (let i = d.code.length; i < BARS; i++) put(6, i, 0, 0, -8, { scale: 0, order: 0.05 });
 }
 
-/** The tower, finished: every bar in place, all of it gold. */
+/** The tower, finished: every bar in place, all of it ink. */
 function finish(put: PutFn) {
   const layers = BARS / 24;
   for (let i = 0; i < BARS; i++) {
@@ -353,7 +357,7 @@ function finish(put: PutFn) {
     const turn = layer % 2 === 1;
     put(7, i, turn ? b : a, (layer - (layers - 1) / 2) * 0.0876 + 0.4, turn ? a : b, {
       q: turn ? QY90 : Q0,
-      metal: METAL.gold,
+      metal: METAL.ink,
       order: 1 - layer / layers,
     });
   }
@@ -389,24 +393,24 @@ function figures(put: PutFn, d: StageData, views: Record<SceneName, View>) {
   };
 
   const money = build("money", 3);
-  stand(10, "money", money, METAL.gold);
+  stand(10, "money", money, METAL.ink);
   rest(10, money.slabs.length);
 
-  // Before it is built: the same bars, in mixed metals, blown apart from where
-  // they belong. Each one heads for its own letter, so the figure reads early.
+  // Before it is built: the same bars, still plain, blown apart from where they
+  // belong. Each one heads for its own letter, so the figure reads early.
   views.loose = views.money;
   money.slabs.forEach((s, i) => {
     const [a, b, c] = [rand() - 0.5, rand() - 0.5, rand() - 0.5];
     put(9, i, s.x * 1.12 + a * 3.4, s.y * 1.35 + b * 2.6 + 0.5, s.z + c * 8, {
       q: axisAngle([a, b, c + 0.01], rand() * 6),
       len: s.len,
-      metal: METAL.bronze + rand() * 1.3,
+      metal: METAL.plain,
     });
   });
   rest(9, money.slabs.length);
 
   const accounts = build("accounts", 4);
-  stand(11, "accounts", accounts, METAL.gold);
+  stand(11, "accounts", accounts, METAL.ink);
   const across = 60;
   let [c, r] = [0, 0];
   for (let i = accounts.slabs.length; i < BARS; ) {
@@ -417,10 +421,10 @@ function figures(put: PutFn, d: StageData, views: Record<SceneName, View>) {
     // instead of stopping dead.
     if (Math.abs(z) < accounts.depth / 2 + 0.12 && Math.abs(x) < accounts.width / 2 + 0.2) continue;
     if (rand() > (11 - z) / 7) continue;
-    put(11, i++, x, -0.05, z, { metal: METAL.silver, ao: 0.8, order: rand() });
+    put(11, i++, x, -0.05, z, { metal: METAL.plain, ao: 0.8, order: rand() });
   }
 
   const hours = build("hours", 2);
-  stand(12, "hours", hours, METAL.gold);
+  stand(12, "hours", hours, METAL.ink);
   rest(12, hours.slabs.length);
 }

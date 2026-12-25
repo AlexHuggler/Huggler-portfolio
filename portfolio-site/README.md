@@ -85,9 +85,10 @@ not measured.
 
 ## The 3D stage
 
-One canvas draws 5,040 metal bars. As a reader scrolls, the bars leave one
+One canvas draws 5,040 bars. As a reader scrolls, the bars leave one
 arrangement and settle into the next, and every arrangement is a chart: a bar
-stands for something countable, and the caption beside it says what.
+stands for something countable, and the caption beside it says what. What a
+scene is about is in ink, the colour of the words; the rest is plain plates.
 
 | Scene | What it counts | Where the count comes from |
 | --- | --- | --- |

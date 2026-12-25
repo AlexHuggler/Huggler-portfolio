@@ -13,6 +13,7 @@ uniform highp sampler2D uData;
 uniform int uA, uB, uRows;
 uniform float uT, uTime, uAspect;
 uniform vec4 uPointer; // x, y (height = 2), strength, radius
+uniform vec2 uToned;   // per scene: 1 drawn in ink and plain plates, 0 in metal
 uniform mat4 uCam;
 
 const float PI = 3.14159265;
@@ -22,7 +23,7 @@ const float RISE = 18.4;     // height of a full cycle
 const float TOP = 1.7;
 const float SPECK = 0.12;    // a bar smaller than this looks like dust, so it isn't drawn
 
-struct Bar { vec3 p; vec4 q; float len, metal, ao, order, scale, loose; };
+struct Bar { vec3 p; vec4 q; float len, metal, ao, order, scale, loose, toned; };
 
 float rnd(uint n) {
   n = (n ^ 61u) ^ (n >> 16u);
@@ -56,7 +57,7 @@ Bar stored(int scene, int id) {
   vec4 a = texelFetch(uData, at, 0);
   vec4 q = texelFetch(uData, at + ivec2(0, 1), 0);
   vec4 m = texelFetch(uData, at + ivec2(0, 2), 0);
-  return Bar(a.xyz, q, a.w, m.x, m.y, m.z, m.w, 0.0);
+  return Bar(a.xyz, q, a.w, m.x, m.y, m.z, m.w, 0.0, 1.0);
 }
 
 Bar tower(int id) {
@@ -104,12 +105,10 @@ Bar tower(int id) {
   vec4 loose = qmul(flow, turn(s - 0.5, (r.x - 0.5) * 14.0 * pow(far, 2.6) + uTime * (s.z - 0.5) * 0.5 * far * far));
   vec4 q = blend(loose, home, smoothstep(0.72, 0.985, a));
 
-  float j = ph + (r.y - 0.5) * 0.08;
-  float metal = smoothstep(DOCK - 0.1, DOCK - 0.01, j)
-    + smoothstep(DOCK + 0.12, DOCK + 0.19, j)
-    + smoothstep(DOCK + 0.27, DOCK + 0.34, j);
+  // Plain in the air; it turns to ink as it takes its place.
+  float metal = 1.0 + smoothstep(DOCK - 0.03, DOCK + 0.04, ph + (r.y - 0.5) * 0.06);
   float scale = smoothstep(0.0, 0.09, ph) * (1.0 - smoothstep(0.97, 1.0, ph));
-  return Bar(p, q, 1.0, metal, 1.0, r.z, scale, 1.0 - smoothstep(0.75, 1.0, a));
+  return Bar(p, q, 1.0, metal, 1.0, r.z, scale, 1.0 - smoothstep(0.75, 1.0, a), 1.0);
 }
 
 Bar bar(int scene, int id) {
@@ -119,14 +118,16 @@ Bar bar(int scene, int id) {
 
 Bar place(int id) {
   Bar A = bar(uA, id);
+  A.toned = uToned.x;
   if (uA == uB || uT <= 0.0) { A.order = 0.0; }
   Bar o = A;
   if (uA != uB && uT > 0.0) {
     Bar B = bar(uB, id);
+    B.toned = uToned.y;
     vec3 r = rnd3(id, 3u) - 0.5;
     // Bars a scene doesn't use arrive from, or leave to, just below their neighbours.
-    if (A.scale < 0.01) { A.p = B.p + r * 3.0 - vec3(0.0, 4.5, 0.0); A.q = B.q; A.metal = B.metal; A.len = B.len; }
-    if (B.scale < 0.01) { B.p = A.p + r * 5.0 - vec3(0.0, 6.0, 0.0); B.metal = A.metal; B.len = A.len; }
+    if (A.scale < 0.01) { A.p = B.p + r * 3.0 - vec3(0.0, 4.5, 0.0); A.q = B.q; A.metal = B.metal; A.toned = B.toned; A.len = B.len; }
+    if (B.scale < 0.01) { B.p = A.p + r * 5.0 - vec3(0.0, 6.0, 0.0); B.metal = A.metal; B.toned = A.toned; B.len = A.len; }
     float k = clamp(uT * 1.6 - B.order * 0.6, 0.0, 1.0);
     k = k * k * k * (k * (k * 6.0 - 15.0) + 10.0);
     float air = sin(PI * k);
@@ -135,17 +136,19 @@ Bar place(int id) {
     o.q = blend(A.q, B.q, k);
     o.q = qmul(turn(r + 0.01, air * r.x * 5.0), o.q);
     o.len = mix(A.len, B.len, k);
-    o.metal = mix(A.metal, B.metal, smoothstep(0.25, 0.9, k));
+    float landed = smoothstep(0.25, 0.9, k);
+    o.metal = mix(A.metal, B.metal, landed);
+    o.toned = mix(A.toned, B.toned, landed);
     o.ao = mix(A.ao, B.ao, k);
     o.scale = mix(A.scale, B.scale, B.scale < A.scale ? smoothstep(0.0, 0.7, k) : smoothstep(0.1, 0.8, k));
     o.loose = mix(A.loose, B.loose, k);
   }
-  // Near the pointer, loose bars line up and turn gold.
+  // Near the pointer, loose bars line up and turn to ink.
   vec4 c = uCam * vec4(o.p, 1.0);
   float near = distance(c.xy / c.w * vec2(uAspect, 1.0), uPointer.xy);
   float pull = uPointer.z * smoothstep(uPointer.w, uPointer.w * 0.25, near) * o.loose;
   o.q = blend(o.q, vec4(0.0, 0.0, 0.0, 1.0), pull);
-  o.metal = mix(o.metal, 3.0, pull);
+  o.metal = mix(o.metal, 2.0, pull);
   return o;
 }
 
@@ -162,8 +165,8 @@ layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNor;
 ${PLACE}
 out vec3 vW, vN;
-out float vMetal, vAo, vSide;
-flat out float vGrain;
+out float vMetal, vToned, vAo, vSide;
+flat out float vGrain, vBevel;
 void main() {
   Bar b = place(gl_InstanceID);
   vec3 v = local(b, aPos);
@@ -173,9 +176,11 @@ void main() {
   vec3 bent = aNor + (1.0 - abs(aNor)) * aPos / vec3(0.5, 0.035, 0.19) * vec3(0.09, 0.16, 0.13);
   vN = spin(b.q, normalize(bent));
   vMetal = b.metal;
+  vToned = b.toned;
   vAo = b.ao;
   vSide = aPos.y / 0.07 + 0.5;
   vGrain = rnd(uint(gl_InstanceID) + 9001u);
+  vBevel = 1.0 - step(0.9, max(abs(aNor.x), max(abs(aNor.y), abs(aNor.z))));
   gl_Position = b.scale < SPECK ? vec4(2.0, 2.0, 2.0, 1.0) : uCam * vec4(vW, 1.0);
 }`;
 
@@ -215,7 +220,7 @@ float lit(vec3 w, float spread, float bias) {
 `;
 
 /**
- * Metal under studio lights. The studio is a function, not an image: a soft
+ * Bars under studio lights. The studio is a function, not an image: a soft
  * overhead key, a tall strip on the left, a rim behind and a fill beside the
  * camera, each blurred by the bar's roughness. It turns with the camera, so every scene is
  * lit the way a product shot is.
@@ -224,19 +229,18 @@ export const BAR_FRAG = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 in vec3 vW, vN;
-in float vMetal, vAo, vSide;
-flat in float vGrain;
+in float vMetal, vToned, vAo, vSide;
+flat in float vGrain, vBevel;
 ${SHADE}
 uniform vec3 uEye;
 uniform vec2 uTurn;       // cos, sin of the camera's bearing
-uniform vec3 uMetal[4];   // raw, bronze, silver, gold (linear)
+uniform vec3 uMetal[3];   // bronze, silver, gold (linear)
 uniform vec3 uSky, uGround, uHorizon, uKey, uStrip, uRim, uFill;
 uniform vec4 uFade;       // fog start, fog end, floor fade bottom, floor fade top
 uniform vec4 uMask;       // fade in between x and y, out between z and w (0..1 of width)
 uniform vec4 uRoom;       // fade in between x and y, out between z and w (pixels up): words are below and above
 uniform float uWide;      // canvas width in pixels
-uniform float uPolish;    // 0 brushed, 1 polished like bullion
-uniform vec3 uBullion;    // the gold of polished bars
+uniform vec3 uPlain, uInk; // the two tones every other scene is drawn in
 uniform float uGlint;     // where across the canvas a passing highlight is (0..1)
 out vec4 frag;
 
@@ -263,10 +267,9 @@ vec3 neutral(vec3 c) {
 void main() {
   vec3 n = normalize(vN);
   vec3 v = normalize(uEye - vW);
-  float rough = mix(0.52, 0.3, clamp(vMetal, 0.0, 1.0)) + (vGrain - 0.5) * 0.12;
-  rough *= mix(1.0, 0.5, uPolish);
+  float rough = mix(0.3 + (vGrain - 0.5) * 0.12, 0.33 + (vGrain - 0.5) * 0.04, vToned);
   // A whisper of unevenness, so a flat face never reads as a flat fill.
-  n = normalize(n + (vec3(fract(vGrain * 7.0), fract(vGrain * 13.0), fract(vGrain * 29.0)) - 0.5) * mix(0.15, 0.05, uPolish));
+  n = normalize(n + (vec3(fract(vGrain * 7.0), fract(vGrain * 13.0), fract(vGrain * 29.0)) - 0.5) * mix(0.15, 0.05, vToned));
   vec3 r = reflect(-v, n);
   mat2 t = mat2(uTurn.x, uTurn.y, -uTurn.y, uTurn.x);
   r.xz = t * r.xz;
@@ -276,46 +279,55 @@ void main() {
   float soft = 0.06 + rough * 0.9;
   float up = smoothstep(-0.25 - rough * 0.5, 0.45 + rough * 0.4, r.y);
   vec3 ambient = mix(uGround, uSky, up) + uHorizon * exp(-r.y * r.y / (0.02 + rough * 0.16)) * (0.55 - 0.45 * r.z);
-  // Polished metal shows the room: light boards standing around it, with dark gaps between.
+  // Ink is satin and shows a little of the room: light boards standing around it, dark gaps between.
   float bearing = abs(atan(r.x, r.z));
   float blur = 0.03 + rough * 0.35;
   float boards = smoothstep(0.16 - blur, 0.16 + blur, bearing) * (1.0 - smoothstep(0.5 - blur, 0.5 + blur, bearing))
     + 0.9 * smoothstep(0.68 - blur, 0.68 + blur, bearing) * (1.0 - smoothstep(0.8 - blur, 0.8 + blur, bearing))
     + 0.6 * smoothstep(1.0 - blur, 1.0 + blur, bearing) * (1.0 - smoothstep(1.35 - blur, 1.35 + blur, bearing));
   boards *= 1.0 - smoothstep(0.25, 0.8, abs(r.y));
-  ambient = mix(ambient, ambient * 0.3 + uKey * (0.05 + boards * 1.3), uPolish);
+  ambient = mix(ambient, ambient * 0.75 + uKey * (0.02 + boards * 0.45), vToned);
   vec3 key = uKey * panel(r, normalize(vec3(-0.34, 0.86, 0.38)), normalize(vec3(0.93, 0.36, 0.0)), vec2(0.62, 0.5), soft);
   vec3 side = uStrip * panel(r, normalize(vec3(-0.9, 0.12, 0.42)), vec3(0.0, 1.0, 0.0), vec2(1.3, 0.16), soft)
-    + mix(uRim, vec3(dot(uRim, vec3(0.333))), uPolish) * panel(r, normalize(vec3(0.78, 0.2, -0.6)), vec3(0.0, 1.0, 0.0), vec2(1.1, 0.34), soft)
+    + uRim * panel(r, normalize(vec3(0.78, 0.2, -0.6)), vec3(0.0, 1.0, 0.0), vec2(1.1, 0.34), soft)
     + uFill * panel(r, normalize(vec3(-0.2, 0.34, 0.92)), normalize(vec3(0.98, 0.0, 0.21)), vec2(1.0, 0.62), soft);
 
   float sun = lit(vW + vN * 0.05, 0.0035, 0.0012);
   // Edge shading fades once a bar is thinner than a pixel, or stacks would shimmer.
   float fine = 1.0 - smoothstep(0.35, 1.1, fwidth(vSide));
-  float open = vAo * mix(0.84, mix(mix(0.62, 0.3, uPolish), 1.0, smoothstep(-0.1, mix(0.9, 0.55, uPolish), vSide)), fine);
+  float open = vAo * mix(0.84, mix(mix(0.62, 0.46, vToned), 1.0, smoothstep(-0.1, mix(0.9, 0.55, vToned), vSide)), fine);
 
-  float g = clamp(vMetal, 0.0, 3.0);
-  vec3 f0 = g < 1.0 ? mix(uMetal[0], uMetal[1], g) : g < 2.0 ? mix(uMetal[1], uMetal[2], g - 1.0) : mix(uMetal[2], uMetal[3], g - 2.0);
-  f0 = mix(f0, uBullion, uPolish * smoothstep(2.4, 3.0, g));
+  float g = clamp(vMetal, 0.0, 2.0);
+  vec3 f0 = g < 1.0 ? mix(uMetal[0], uMetal[1], g) : mix(uMetal[1], uMetal[2], g - 1.0);
+  float inky = smoothstep(1.0, 2.0, g);
+  f0 = mix(f0, mix(uPlain, uInk, inky), vToned);
   f0 *= 0.88 + 0.24 * vGrain;
   float edge = pow(1.0 - max(dot(n, v), 0.0), 5.0);
   vec3 f = f0 + (max(vec3(1.0 - rough), f0) - f0) * edge;
 
   vec3 c = f * (ambient * open * mix(0.5, 1.0, sun) + key * sun + side * mix(0.35, 1.0, sun) * open);
   // A little body colour keeps shadowed metal from going black.
-  c += f0 * mix(uGround, uSky, m.y * 0.5 + 0.5) * 0.22 * open * mix(0.45, 1.0, sun);
-  c += f0 * uKey * max(dot(m, normalize(vec3(-0.34, 0.86, 0.38))), 0.0) * 0.05 * sun;
+  vec3 around = mix(uGround, uSky, m.y * 0.5 + 0.5);
+  float lamp = max(dot(m, normalize(vec3(-0.34, 0.86, 0.38))), 0.0);
+  float front = max(dot(m, normalize(vec3(-0.2, 0.34, 0.92))), 0.0);
+  c += f0 * around * 0.22 * open * mix(0.45, 1.0, sun);
+  c += f0 * uKey * lamp * 0.05 * sun;
+  // Satin has more of it: it scatters light as well as mirroring it.
+  c += f0 * (around * 0.2 + uKey * lamp * 0.1 * sun + uFill * front * 0.12) * mix(open, 1.0, 0.2) * vToned;
 
-  c += f0 * smoothstep(2.4, 3.0, g) * 0.07; // finished bars hold a little light of their own
+  c += f0 * smoothstep(1.4, 2.0, g) * 0.07; // the bars that matter hold a little light of their own
   float across = gl_FragCoord.x / uWide;
   float pass = (across + gl_FragCoord.y / uWide * 0.35 - uGlint) / 0.045;
-  c += (f0 * 1.6 + 0.25) * exp(-pass * pass) * uPolish * open;
+  c += (f0 * 0.55 + 0.08) * exp(-pass * pass) * vToned * open;
 
-  // Light that bounces between gold bars picks up the gold twice, so the darks run warm.
-  c *= mix(vec3(1.0), mix(f0 / f0.r, vec3(1.0), smoothstep(0.0, 0.55, c.r)), uPolish * smoothstep(2.4, 3.0, g));
+  // Light that bounces between the bars picks up their colour twice, so the darks keep some of it.
+  float bright = smoothstep(0.0, 0.55, max(c.r, max(c.g, c.b)));
+  c *= mix(vec3(1.0), f0 / max(f0.r, max(f0.g, f0.b)), 0.5 * vToned * (1.0 - bright));
 
-  // The top edge of each polished bar catches the lamp.
-  c += uKey * f0 * uPolish * 0.5 * smoothstep(0.55, 0.95, n.y) * (1.0 - smoothstep(0.985, 1.0, n.y)) * sun;
+  // The upper edges of each bar catch the lamp. It hangs above, so there is a
+  // little less light toward the floor.
+  c += uKey * (0.09 + f0 * 0.3) * vToned * vBevel * smoothstep(0.35, 0.8, n.y) * sun;
+  c *= mix(1.0, mix(0.7, 1.15, smoothstep(0.0, 4.0, vW.y)), vToned * inky);
 
   c = neutral(c);
   c = mix(c * 12.92, 1.055 * pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));

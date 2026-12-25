@@ -88,22 +88,22 @@ const quiet = corpus.queries.length - flagged;
 export const keys = {
   tower: "Every bar on this page is counted. Each scene tells you what one stands for.",
   three: `One ribbon is one leadership forecast. There were ${inWords(before)}. The curves are illustrative.`,
-  forecasts: `${after} ribbons, one per forecast. Gold is the part that hasn't happened yet.`,
+  forecasts: `${after} ribbons, one per forecast. The tapering ends are the part that hasn't happened yet.`,
   // The résumé figure is "1,200+", so the caption says what the bars leave out.
   field: `${n(surfaced)} bars stand up, one per account surfaced; the real count is at least that. The field around them isn't to scale.`,
   tests: `One bar is one passing test: ${fraud.tests.passed} for fraud signals, ${lakeTests} for the lakehouse (${lake.dbt.testsPassed} of them dbt), ${sql.tests.passed} for the SQL optimizer.`,
-  wall: `${n(fraud.dataset.accounts)} bars, one per test account. The ${geo.truePositives} in gold are the impossible-travel cases: ${
+  wall: `${n(fraud.dataset.accounts)} bars, one per test account. The ${geo.truePositives} that step out are the impossible-travel cases: ${
     geo.recall === 1 ? "all caught" : `${geo.truePositives} of ${geo.trueAccounts} caught`
   }, ${falseAlarms ? `${falseAlarms} false alarms` : "no false alarms"}.`,
   tiers: `In Bronze and Silver one bar is ${stageData.rowsPerBar} call records, ${n(lake.rowCounts.bronze)} in all. In Gold one bar is one row: ${
     stageData.gold[0]
   } of revenue by market, ${stageData.gold[1]} of monthly ARPU.`,
-  code: `${capitalize(inWords(corpus.queries.length))} test queries, one bar per line of SQL. Gold marks the lines the findings are about.${
-    quiet ? ` The dark ${quiet === 1 ? "query" : "queries"} got none.` : ""
+  code: `${capitalize(inWords(corpus.queries.length))} test queries, one bar per line of SQL. The lines that stand out are the ones the findings are about.${
+    quiet ? ` ${capitalize(inWords(quiet))} ${quiet === 1 ? "query" : "queries"} got none.` : ""
   }`,
   finish: `The same ${n(BARS)} bars you started with, all in place.`,
-  money: `${saved} gold bars. Each one is $1,000.`,
-  accounts: "Each gold bar is one flagged account. The silver ones stand for everyone else, and aren't to scale.",
+  money: `${saved} bars. Each one is $1,000.`,
+  accounts: "Each bar in the number is one flagged account. The flat ones stand for everyone else, and aren't to scale.",
   hours: `${hours} bars, one for every hour.`,
 };
 /** Scenes a page can show: the ones with a key. */
