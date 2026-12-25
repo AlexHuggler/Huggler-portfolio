@@ -95,9 +95,16 @@ html:not([data-stage="on"]) .stage-toggle {
 }
 
 @media (max-width: 899px) {
+  html {
+    --stage-h: 50svh;
+  }
+  /* Room for a wide, low scene, and never less than it takes to read one. */
+  html[data-stage-size="low"] {
+    --stage-h: max(40svh, 15rem);
+  }
   #stage {
     bottom: auto;
-    height: 50svh;
+    height: var(--stage-h);
     z-index: 2;
   }
   #stage[data-on] {

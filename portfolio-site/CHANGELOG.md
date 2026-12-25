@@ -2,6 +2,51 @@
 
 All notable changes to the portfolio site. Versions follow `package.json`.
 
+## 0.4.0 — 2026-12-24
+
+A home page anyone can follow in ten seconds. It leads with one result, the
+$900K a year in fraud losses avoided at AT&T, in plain words. The 0.3.0 home
+page is unchanged at `/story`, for engineers. No measured number, career
+figure or project claim changed.
+
+### Home
+
+- **One result first.** "$900K" stands across the opening screen, built from
+  900 gold bars at $1,000 each. Beside it are the facts a recruiter looks for
+  first: current and previous role, dates, degrees, certifications, location.
+- **Two more results** follow the same idea: 1,200 flagged accounts, one gold
+  bar each, and 400 hours of manual work removed a month, one bar each.
+- Experience, tools (grouped for matching against a job description) and three
+  projects come next, with no jargon outside the list of tools.
+- The number is typed text from the first paint. The 3D version replaces it
+  once loaded, so nobody waits for it and screen readers get the real words.
+
+### The rest of the site
+
+- **`/story`** is the previous home page, now called the detailed version.
+  The footer, the search box and the home page link to it.
+- The menu is down to Projects, About, Résumé and Contact. Dashboards and the
+  evidence ledger stay in the footer and in the pages they belong to.
+- Every project has a one-sentence plain description (`plain` in its
+  frontmatter), used on the home page and the project list.
+- The stack list keeps Claude Code (used at AT&T) apart from the Claude API
+  (used in the SQL Optimizer), as the résumé does.
+
+### The 3D stage
+
+- `numerals.ts` slices the outline of any figure in the site's typeface into
+  exactly as many bars as the figure counts. `scripts/generate_numerals.py`
+  exports the outlines.
+- A scene can stand on its words and scroll away with them (`data-over`).
+  Bars never cross the words above or below them.
+- Gold in the figures and the closing tower is polished, and a highlight
+  crosses each figure once when it is complete.
+
+### Tooling
+
+- `npm run qa` covers `/story` and the new opening: it builds, comes to rest
+  on its own, and reads as text before the stage loads and without WebGL.
+
 ## 0.3.0 — 2026-12-24
 
 The site tells its story in 3D. One canvas of 5,040 metal bars re-forms as you

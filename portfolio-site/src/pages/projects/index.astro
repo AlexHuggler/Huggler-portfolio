@@ -3,9 +3,8 @@ import { getCollection } from "astro:content";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import PageHeader from "../../components/shared/PageHeader.astro";
 import SectionHeader from "../../components/shared/SectionHeader.astro";
-import { projectMetrics } from "../../data/measured";
 import { capabilityMatrix, matrixProjects } from "../../data/capability-matrix";
-import { keys, projectScene } from "../../data/stage";
+import { keys, projectScene, stageData } from "../../data/stage";
 
 const projects = (await getCollection("projects")).sort((a, b) => a.data.order - b.data.order);
 const bySlug = new Map(projects.map((p) => [p.slug, p]));
@@ -26,26 +25,27 @@ const sceneOf = (slug: string) => projectScene[slug as keyof typeof projectScene
 
 <BaseLayout
   title="Projects"
-  description="Three end-to-end data engineering projects — streaming fraud detection, a medallion lakehouse, and LLM-assisted SQL review — with an honest capability matrix and measured results."
+  description="Three data engineering projects you can open and run: one catches fraud, one turns raw call records into revenue reports, one reviews database queries."
 >
-  <PageHeader title="Three systems, measured end to end." scene="tests">
+  <PageHeader
+    title="Three projects you can open."
+    scene="tests"
+    note={`Each bar is one automatic check that a project passes: ${stageData.tests.join(", ")}.`}
+  >
     <p class="mt-5 max-w-[46ch] leading-relaxed text-muted">
-      Each repo runs locally on synthetic data, ships CI, and publishes what it
-      measured and what it hasn't. The matrix below says which parts are
-      measured, built, stubbed, or waiting on infrastructure.
+      My work at AT&amp;T is private, so I built these to show how I do it.
+      They run on invented data. The table further down is for engineers: it
+      says what I measured, what works and what's still missing.
     </p>
     <ul class="project-list mt-9">
-      {projects.map((p) => {
-        const m = projectMetrics(p.slug)[0];
-        return (
-          <li>
-            <a href={`/projects/${p.slug}`} data-cue={sceneOf(p.slug)} data-cue-key={keys[sceneOf(p.slug)]}>
-              <span class="text-step-1 font-medium leading-snug" transition:name={`project-title-${p.slug}`}>{p.data.title}</span>
-              {m && <span class="mt-1 block text-sm text-muted">{m.value} {m.label}</span>}
-            </a>
-          </li>
-        );
-      })}
+      {projects.map((p) => (
+        <li>
+          <a href={`/projects/${p.slug}`} data-cue={sceneOf(p.slug)} data-cue-key={keys[sceneOf(p.slug)]}>
+            <span class="text-step-1 font-medium leading-snug" transition:name={`project-title-${p.slug}`}>{p.data.title}</span>
+            <span class="mt-1 block text-sm leading-relaxed text-muted">{p.data.plain}</span>
+          </a>
+        </li>
+      ))}
     </ul>
   </PageHeader>
 

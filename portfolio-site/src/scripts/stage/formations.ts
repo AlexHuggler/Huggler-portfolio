@@ -7,6 +7,7 @@
  * rather than left lying around, so what you see is the number.
  */
 import { axisAngle, noise2, prng, qmul, type Quat, type Vec3 } from "./math";
+import { figure, type Figure } from "./numerals";
 
 /** 7! bars. Divides evenly by almost everything the scenes need. */
 export const BARS = 5040;
@@ -42,11 +43,15 @@ export interface StageData {
   gold: number[];
   /** Passing tests, one number per project. */
   tests: number[];
+  /** Figures that are built out of what they count. */
+  figures: Record<FigureScene, { text: string; bars: number }>;
   code: CodeLine[];
 }
 
-export const SCENES = ["tower", "three", "forecasts", "field", "wall", "tiers", "code", "finish", "tests"] as const;
+export const SCENES = ["tower", "three", "forecasts", "field", "wall", "tiers", "code", "finish", "tests", "loose", "money", "accounts", "hours"] as const;
 export type SceneName = (typeof SCENES)[number];
+/** Scenes that spell out a number in the bars it counts. */
+export type FigureScene = "money" | "accounts" | "hours";
 
 export interface View {
   target: Vec3;
@@ -58,6 +63,8 @@ export interface View {
   h: number;
   /** Radius the shadow map has to cover. */
   r: number;
+  /** Half extents. A scene that knows them is fitted to its frame exactly. */
+  box?: Vec3;
 }
 
 export const VIEWS: Record<SceneName, View> = {
@@ -70,6 +77,11 @@ export const VIEWS: Record<SceneName, View> = {
   code: { target: [-0.9, 0.5, 0], az: -30, el: 9, w: 23.5, h: 19.5, r: 16 },
   finish: { target: [0, 0.4, 0], az: 34, el: 16, w: 9, h: 20, r: 15 },
   tests: { target: [0, 0, 0], az: 26, el: 10, w: 15.5, h: 18, r: 13 },
+  // The figures fill in their own size, below.
+  loose: { target: [0, 0, 0], az: -20, el: 9, w: 20, h: 6, r: 14 },
+  money: { target: [0, 0, 0], az: -20, el: 9, w: 20, h: 6, r: 14 },
+  accounts: { target: [0, 0, 0], az: -24, el: 14, w: 24, h: 7, r: 26 },
+  hours: { target: [0, 0, 0], az: 19, el: 9, w: 9, h: 5, r: 9 },
 };
 
 const QX90 = axisAngle([1, 0, 0], Math.PI / 2);
@@ -94,6 +106,7 @@ export interface FormationTexture {
   height: number;
   /** Texel rows per scene: scene * stride + row * 3 + texel. */
   rows: number;
+  views: Record<SceneName, View>;
 }
 
 /** Builds every scene, giving the page a turn between them. */
@@ -110,6 +123,7 @@ export async function buildFormations(d: StageData): Promise<FormationTexture> {
     data.set([metal, ao, order, scale], at(2));
   };
 
+  const views = { ...VIEWS };
   let standing: number[] = [];
   const scenes = [
     () => ribbons(put, d),
@@ -119,12 +133,13 @@ export async function buildFormations(d: StageData): Promise<FormationTexture> {
     () => tiers(put, d),
     () => code(put, d),
     () => finish(put),
+    () => figures(put, d, views),
   ];
   for (const build of scenes) {
     build();
     await new Promise((r) => setTimeout(r));
   }
-  return { data, width: TEX_W, height, rows: ROWS };
+  return { data, width: TEX_W, height, rows: ROWS, views };
 }
 
 type PutFn = (scene: number, i: number, x: number, y: number, z: number, o?: Put) => void;
@@ -342,4 +357,70 @@ function finish(put: PutFn) {
       order: 1 - layer / layers,
     });
   }
+}
+
+/**
+ * Three figures, each built from exactly what it counts: dollars by the
+ * thousand, accounts, hours. The accounts stand in a field of all the others.
+ */
+function figures(put: PutFn, d: StageData, views: Record<SceneName, View>) {
+  const rand = prng(17);
+  const build = (scene: FigureScene, deep: number) => {
+    const { text, bars } = d.figures[scene];
+    const f = figure(text, bars, deep);
+    f.slabs.sort((a, b) => a.at - b.at);
+    return f;
+  };
+  /** Stand a figure on the floor, centred, and tell the camera how big it is. */
+  const stand = (scene: number, name: FigureScene, f: Figure, metal: number) => {
+    f.slabs.forEach((s, i) => {
+      const loose = () => (rand() - 0.5) * 2;
+      put(scene, i, s.x + loose() * 0.012, s.y, s.z + loose() * 0.012, {
+        q: qmul(axisAngle([0, 1, 0], loose() * 0.012), axisAngle([1, 0, 0], loose() * 0.02)),
+        len: s.len,
+        metal,
+        order: s.at * 0.5 + s.up * 0.36 + rand() * 0.14,
+      });
+    });
+    views[name] = { ...VIEWS[name], target: [0, f.height / 2, 0], box: [f.width / 2, f.height / 2, f.depth / 2] };
+  };
+  const rest = (scene: number, from: number) => {
+    for (let i = from; i < BARS; i++) put(scene, i, 0, -4, 0, { scale: 0, order: 0.1 });
+  };
+
+  const money = build("money", 3);
+  stand(10, "money", money, METAL.gold);
+  rest(10, money.slabs.length);
+
+  // Before it is built: the same bars, in mixed metals, blown apart from where
+  // they belong. Each one heads for its own letter, so the figure reads early.
+  views.loose = views.money;
+  money.slabs.forEach((s, i) => {
+    const [a, b, c] = [rand() - 0.5, rand() - 0.5, rand() - 0.5];
+    put(9, i, s.x * 1.12 + a * 3.4, s.y * 1.35 + b * 2.6 + 0.5, s.z + c * 8, {
+      q: axisAngle([a, b, c + 0.01], rand() * 6),
+      len: s.len,
+      metal: METAL.bronze + rand() * 1.3,
+    });
+  });
+  rest(9, money.slabs.length);
+
+  const accounts = build("accounts", 4);
+  stand(11, "accounts", accounts, METAL.gold);
+  const across = 60;
+  let [c, r] = [0, 0];
+  for (let i = accounts.slabs.length; i < BARS; ) {
+    const x = (c - (across - 1) / 2) * 1.1;
+    const z = 11 - r * 0.46;
+    if (++c === across) [c, r] = [0, r + 1];
+    // Leave the ground under the figure clear, and let the near edge thin out
+    // instead of stopping dead.
+    if (Math.abs(z) < accounts.depth / 2 + 0.12 && Math.abs(x) < accounts.width / 2 + 0.2) continue;
+    if (rand() > (11 - z) / 7) continue;
+    put(11, i++, x, -0.05, z, { metal: METAL.silver, ao: 0.8, order: rand() });
+  }
+
+  const hours = build("hours", 2);
+  stand(12, "hours", hours, METAL.gold);
+  rest(12, hours.slabs.length);
 }

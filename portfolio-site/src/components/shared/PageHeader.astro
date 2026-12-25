@@ -4,12 +4,11 @@
  * the rest of the page (inside a .sheet) slides over it; without one it is a
  * plain title and lede.
  */
-import { keys } from "../../data/stage";
-import type { SceneName } from "../../scripts/stage/formations";
+import { keys, type KeyedScene } from "../../data/stage";
 
 interface Props {
   title: string;
-  scene?: SceneName;
+  scene?: KeyedScene;
   /** Replaces the scene's usual key; false leaves it out. */
   note?: string | false;
   /** Shared-element name, so a title can travel from a link to its page. */

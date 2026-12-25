@@ -9,10 +9,18 @@ import { evaluation } from "./measured";
 import { capitalize, inWords } from "../lib/words";
 import { BARS, type CodeLine, type StageData } from "../scripts/stage/formations";
 
-function figure(role: string, label: string): number[] {
+/** A career figure as the résumé record words it. */
+function worded(role: string, label: string): string {
   const f = roles.find((r) => r.id === role)?.impact.find((i) => i.label.startsWith(label));
-  const n = f?.value.split("→").map((v) => Number(v.replace(/[^\d.]/g, ""))) ?? [];
-  if (!n.length || n.some((v) => !v)) throw new Error(`stage data: no figure "${label}" in ${role}`);
+  if (!f) throw new Error(`stage data: no figure "${label}" in ${role}`);
+  return f.value;
+}
+/** The numbers in it: "3 → 25" is [3, 25]. */
+function figure(role: string, label: string): number[] {
+  const n = worded(role, label)
+    .split("→")
+    .map((v) => Number(v.replace(/[^\d.]/g, "")));
+  if (n.some((v) => !v)) throw new Error(`stage data: can't count "${label}" in ${role}`);
   return n;
 }
 
@@ -47,6 +55,10 @@ const lakeTests = lake.tests.passed + lake.dbt.testsPassed;
 const sql = evaluation("ai-sql-optimizer");
 const [before, after] = figure("att-forecasting", "leadership forecasts automated");
 const [surfaced] = figure("att-fraud", "anomalous accounts surfaced");
+const [saved] = figure("att-fraud", "fraud-loss reduction");
+const [hours] = figure("att-forecasting", "manual work removed");
+const money = worded("att-fraud", "fraud-loss reduction").split("/")[0];
+if (money !== `$${saved}K`) throw new Error(`stage data: "${money}" isn't in thousands, so a bar can't be $1,000`);
 
 export const stageData: StageData = {
   forecasts: [before, after],
@@ -58,6 +70,11 @@ export const stageData: StageData = {
   silver: lake.rowCounts.silver,
   gold: [lake.rowCounts["gold.revenue_by_market"], lake.rowCounts["gold.arpu_monthly"]],
   tests: [fraud.tests.passed, lakeTests, sql.tests.passed],
+  figures: {
+    money: { text: money, bars: saved },
+    accounts: { text: worded("att-fraud", "anomalous accounts surfaced"), bars: surfaced },
+    hours: { text: String(hours), bars: hours },
+  },
   code,
 };
 
@@ -85,7 +102,12 @@ export const keys = {
     quiet ? ` The dark ${quiet === 1 ? "query" : "queries"} got none.` : ""
   }`,
   finish: `The same ${n(BARS)} bars you started with, all in place.`,
+  money: `${saved} gold bars. Each one is $1,000.`,
+  accounts: "Each gold bar is one flagged account. The silver ones stand for everyone else, and aren't to scale.",
+  hours: `${hours} bars, one for every hour.`,
 };
+/** Scenes a page can show: the ones with a key. */
+export type KeyedScene = keyof typeof keys;
 
 /** Which scene belongs to which project. */
 export const projectScene = {

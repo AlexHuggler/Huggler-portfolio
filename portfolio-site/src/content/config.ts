@@ -8,6 +8,8 @@ const projects = defineCollection({
   schema: z.object({
     title: z.string(),
     tagline: z.string(),
+    /** What it does, for someone who isn't technical. */
+    plain: z.string(),
     order: z.number(),
     stack: z.array(z.string()),
     repoUrl: z.string().url(),

@@ -39,6 +39,7 @@ const EXEC = process.env.CHROMIUM_PATH || (existsSync(PREINSTALLED) ? PREINSTALL
 
 const ROUTES = [
   "/",
+  "/story",
   "/about",
   "/resume",
   "/evidence",
@@ -308,7 +309,7 @@ console.log("\n# Keyboard");
 
 // --------------------------------------------------------------------------
 console.log("\n# Reduced motion");
-for (const route of ["/", "/projects/fraud-signals", "/projects/telecom-lakehouse"]) {
+for (const route of ["/", "/story", "/projects/fraud-signals", "/projects/telecom-lakehouse"]) {
   const page = await newPage({ reducedMotion: "reduce" });
   await page.goto(BASE + route, { waitUntil: "networkidle" });
   await settle(page);
@@ -358,11 +359,33 @@ console.log("\n# 3D stage");
   };
 
   {
+    // Home opens with one short move and then holds still, so it needs no pause control.
     const page = await newPage(size);
     await page.addInitScript(asIfGpu);
     await page.addInitScript(countFrames);
     await page.goto(BASE + "/", { waitUntil: "load" });
+    const figure = () => page.evaluate(() => getComputedStyle(document.querySelector(".hero-figure")).opacity);
+    const before = await figure();
     (await stageOn(page)) ? ok("stage starts on /") : fail("stage did not start on /");
+    (await framesIn(page, 1000)) > 0 ? ok("the figure builds itself") : fail("the figure on / never moves");
+    (await rests(page)) ? ok("and then comes to rest on its own") : fail("frames are still drawn once the figure is built");
+    const after = await figure();
+    before === "1" && after === "0"
+      ? ok("the typed figure shows until the metal one takes over")
+      : fail(`typed figure: opacity ${before} before the stage, ${after} after`);
+    await page.evaluate(() => document.querySelector('[data-scene="hours"]').scrollIntoView({ block: "center", behavior: "instant" }));
+    (await framesIn(page, 1000)) > 0 && (await rests(page))
+      ? ok("scrolling moves to the next figure and stops")
+      : fail("scrolling on / does not settle on the next figure");
+    page.__errors.length ? fail(`console on / with the stage on: ${page.__errors.join(" | ")}`) : ok("no console errors on / with the stage on");
+    await page.context().close();
+  }
+  {
+    const page = await newPage(size);
+    await page.addInitScript(asIfGpu);
+    await page.addInitScript(countFrames);
+    await page.goto(BASE + "/story", { waitUntil: "load" });
+    (await stageOn(page)) ? ok("stage starts on /story") : fail("stage did not start on /story");
     (await framesIn(page, 1500)) > 0 ? ok("opening scene is moving") : fail("opening scene is not moving");
     await page.click("[data-stage-toggle]");
     (await rests(page)) ? ok("pause stops the renderer") : fail("frames are still drawn while paused");
@@ -380,34 +403,38 @@ console.log("\n# 3D stage");
     page.__errors.length ? fail(`console with the stage on: ${page.__errors.join(" | ")}`) : ok("no console errors with the stage on");
     await page.context().close();
   }
-  for (const [why, options] of [
-    ["reduced motion", { ...size, reducedMotion: "reduce" }],
-    ["software WebGL", size],
+  for (const [why, options, route] of [
+    ["reduced motion", { ...size, reducedMotion: "reduce" }, "/"],
+    ["software WebGL", size, "/"],
+    ["reduced motion", { ...size, reducedMotion: "reduce" }, "/story"],
+    ["software WebGL", size, "/story"],
   ]) {
     const page = await newPage(options);
     await page.addInitScript(countFrames);
-    await page.goto(BASE + "/", { waitUntil: "load" });
+    await page.goto(BASE + route, { waitUntil: "load" });
     const on = await stageOn(page);
     await page.waitForTimeout(500);
     const frames = await framesIn(page, 1500);
     const toggle = await page.locator("[data-stage-toggle]").isVisible();
     on && frames === 0 && !toggle
-      ? ok(`${why}: a still scene, no pause control needed`)
-      : fail(`${why}: stage on: ${on}, ${frames} frames, pause control visible: ${toggle}`);
+      ? ok(`${why} ${route}: a still scene, no pause control needed`)
+      : fail(`${why} ${route}: stage on: ${on}, ${frames} frames, pause control visible: ${toggle}`);
     await page.context().close();
   }
   for (const theme of THEMES) {
-    const page = await newPage({ ...size, width: 1280, height: 720, theme, reducedMotion: "reduce" });
-    await page.goto(BASE + "/", { waitUntil: "load" });
-    await stageOn(page);
-    await axe(page, `${theme} / with the stage on`);
-    await page.context().close();
+    for (const route of ["/", "/story"]) {
+      const page = await newPage({ ...size, width: 1280, height: 720, theme, reducedMotion: "reduce" });
+      await page.goto(BASE + route, { waitUntil: "load" });
+      await stageOn(page);
+      await axe(page, `${theme} ${route} with the stage on`);
+      await page.context().close();
+    }
   }
   await gl.close();
 }
 {
   // No WebGL2 at all.
-  for (const route of ["/", "/projects", "/projects/fraud-signals", "/about", "/contact"]) {
+  for (const route of ["/", "/story", "/projects", "/projects/fraud-signals", "/about", "/contact"]) {
     const page = await newPage();
     await page.addInitScript(() => {
       HTMLCanvasElement.prototype.getContext = () => null;
@@ -418,8 +445,9 @@ console.log("\n# 3D stage");
       stage: document.documentElement.dataset.stage,
       canvas: getComputedStyle(document.getElementById("stage")).visibility,
       title: document.querySelector("h1")?.checkVisibility() ?? false,
+      figure: getComputedStyle(document.querySelector(".hero-figure") ?? document.body).opacity,
     }));
-    state.stage === "off" && state.canvas === "hidden" && state.title && !page.__errors.length
+    state.stage === "off" && state.canvas === "hidden" && state.title && state.figure === "1" && !page.__errors.length
       ? ok(`without WebGL ${route}: page stands on its own`)
       : fail(`without WebGL ${route}: ${JSON.stringify(state)} ${page.__errors.join(" | ")}`);
     await page.context().close();

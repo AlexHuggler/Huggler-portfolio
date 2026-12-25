@@ -4,11 +4,10 @@
  * beside it. `scene` names a formation in scripts/stage/formations.ts; the
  * key under the text says what one bar stands for.
  */
-import { keys } from "../../data/stage";
-import type { SceneName } from "../../scripts/stage/formations";
+import { keys, type KeyedScene } from "../../data/stage";
 
 interface Props {
-  scene: SceneName;
+  scene: KeyedScene;
   side?: "left" | "right";
   metal?: "raw" | "bronze" | "silver" | "gold";
   title?: string;

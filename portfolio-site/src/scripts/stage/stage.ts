@@ -4,7 +4,7 @@
  * It knows nothing about the page. director.ts decides which two scenes to
  * show and how far between them; this file turns that into a picture.
  */
-import { BAR, BARS, SCENES, VIEWS, buildFormations, type FormationTexture, type SceneName, type StageData } from "./formations";
+import { BAR, BARS, SCENES, buildFormations, type FormationTexture, type SceneName, type StageData } from "./formations";
 import { clamp, lookAt, mix, multiply, normalize, ortho, perspective, smoothstep, type Vec3 } from "./math";
 import { BAR_FRAG, BAR_VERT, FLOOR_FRAG, FLOOR_VERT, SHADOW_FRAG, SHADOW_VERT } from "./shaders";
 
@@ -13,6 +13,8 @@ export type RGB = [number, number, number];
 /** Lighting and metal colours, in sRGB 0..1 (converted to linear on upload). */
 export interface Palette {
   metals: [RGB, RGB, RGB, RGB];
+  /** Gold for the polished scenes. */
+  bullion: RGB;
   sky: RGB;
   ground: RGB;
   horizon: RGB;
@@ -31,6 +33,17 @@ export interface Frame {
   y: number;
   w: number;
   h: number;
+  /**
+   * Stand on the bottom of the frame instead of floating in the middle of it.
+   * The left edge goes here (0..1 of the window) if the frame has room for that.
+   * What it stands on is words, so nothing is drawn below its feet.
+   */
+  stand?: number;
+  /**
+   * Where the words it stands on end, while they scroll away together. Bars
+   * leaving for the next scene keep below that.
+   */
+  below?: number;
   /** Fade in between the first two points, and out between the last two. */
   mask: [number, number, number, number];
 }
@@ -46,6 +59,8 @@ export interface Shot {
   /** Extra camera turn in degrees. */
   yaw: number;
   pitch: number;
+  /** A highlight passing over polished bars, 0 at the left of the window and 1 at the right. */
+  glint: number;
   frameA: Frame;
   frameB: Frame;
 }
@@ -89,7 +104,13 @@ const FLOORS: Record<SceneName, [number, number, number]> = {
   code: [-9.4, 0.0, 0.02],
   finish: [-9, 0, 0.004],
   tests: [-7.95, 0.8, 0.02],
+  loose: [-0.02, 0.8, 0.02],
+  money: [-0.02, 0.8, 0.02],
+  accounts: [-0.09, 0.8, 0.012],
+  hours: [-0.02, 0.8, 0.02],
 };
+/** Scenes whose bars are polished like bullion. */
+const POLISHED = new Set<SceneName>(["loose", "money", "accounts", "hours", "finish"]);
 /** Height range over which a scene dissolves into the page at the bottom. */
 const DISSOLVE: Partial<Record<SceneName, [number, number]>> = { tower: [-8.6, -4.6], finish: [-8.8, -5.2] };
 
@@ -103,6 +124,7 @@ export class Stage implements Renderer {
   private floorVao: WebGLVertexArrayObject;
   private count = 0;
   private rows: number;
+  private views: FormationTexture["views"];
   private depth: WebGLTexture;
   private target: WebGLFramebuffer;
   private palette: Palette;
@@ -143,6 +165,7 @@ export class Stage implements Renderer {
     gl.bindVertexArray(null);
 
     this.rows = f.rows;
+    this.views = f.views;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, f.width, f.height, 0, gl.RGBA, gl.FLOAT, f.data);
@@ -238,14 +261,28 @@ export class Stage implements Renderer {
     const p = this.palette;
     // Words keep their clear space while bars change sides: room for the text
     // that is arriving closes early, room for the text that is leaving opens late.
-    const [early, late] = [smoothstep(0, 0.6, t), smoothstep(0.4, 1, t)];
+    // A scene as wide as the window has to make that room faster.
+    const [early, late] = [smoothstep(0, s.frameA.stand === undefined ? 0.6 : 0.3, t), smoothstep(0.4, 1, t)];
+    // A scene that has scrolled away needs no room of its own any more.
+    const { below } = s.frameA;
+    const gone = below !== undefined && s.frameB.stand === undefined && t > 0;
     const mask = s.frameA.mask.map((v, i) => {
+      if (gone) return s.frameB.mask[i];
       const next = s.frameB.mask[i];
       const closing = i < 2 ? next > v : next < v;
       return mix(v, next, closing ? early : late);
     });
+    const feet = (f: Frame) => (f.stand === undefined ? undefined : 1 - (f.y + f.h / 2));
+    const [footA, footB] = [feet(s.frameA), feet(s.frameB)];
+    const foot = footB === undefined ? -1 : footA === undefined ? mix(-0.05, footB, smoothstep(0, 0.5, t)) : mix(footA, footB, e);
     gl.useProgram(this.bars);
     place(this.bars);
+    const head = gone ? 1 - below : 2;
+    const room = (p: WebGLProgram, low: number, high: number) => {
+      const px = this.gl.canvas.height;
+      gl.uniform4f(this.loc(p, "uRoom"), (foot + low) * px, (foot + high) * px, (head - 0.05) * px, (head - 0.01) * px);
+    };
+    room(this.bars, -0.035, 0.005);
     gl.uniform1i(this.loc(this.bars, "uShadow"), 1);
     gl.uniform3fv(this.loc(this.bars, "uEye"), eye);
     gl.uniform2f(this.loc(this.bars, "uTurn"), Math.cos(az), Math.sin(az));
@@ -260,6 +297,9 @@ export class Stage implements Renderer {
     const [da, db] = [DISSOLVE[s.a] ?? [-60, -50], DISSOLVE[s.b] ?? [-60, -50]];
     gl.uniform4f(this.loc(this.bars, "uFade"), dist * 1.12, dist * 2.1, mix(da[0], db[0], e), mix(da[1], db[1], e));
     gl.uniform4fv(this.loc(this.bars, "uMask"), mask);
+    gl.uniform3fv(this.loc(this.bars, "uBullion"), linear(p.bullion));
+    gl.uniform1f(this.loc(this.bars, "uGlint"), s.glint);
+    gl.uniform1f(this.loc(this.bars, "uPolish"), mix(+POLISHED.has(s.a), +POLISHED.has(s.b), e));
     gl.uniform1f(this.loc(this.bars, "uWide"), this.gl.canvas.width);
     gl.drawElementsInstanced(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0, BARS);
 
@@ -276,6 +316,7 @@ export class Stage implements Renderer {
       gl.uniform4f(this.loc(this.floor, "uFloor"), y, strength * p.level.shadow, r * 1.6, mix(fa[2], fb[2], e));
       gl.uniform3fv(this.loc(this.floor, "uShadowColor"), p.shadow);
       gl.uniform4fv(this.loc(this.floor, "uMask"), mask);
+      room(this.floor, -0.06, -0.015);
       gl.uniform1f(this.loc(this.floor, "uWide"), this.gl.canvas.width);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -290,10 +331,40 @@ export class Stage implements Renderer {
 
   /** Fit a scene into its frame: distance from size, offset from position. */
   private view(name: SceneName, f: Frame, aspect: number) {
-    const v = VIEWS[name];
+    const v = this.views[name];
     const half = Math.tan(rad(FOV) / 2);
-    const dist = Math.max(v.h / (2 * half * f.h), v.w / (2 * half * aspect * f.w));
-    return { ...v, dist, ox: f.x * 2 - 1, oy: 1 - f.y * 2 };
+    let [ox, oy] = [f.x * 2 - 1, 1 - f.y * 2];
+    let dist = Math.max(v.h / (2 * half * f.h), v.w / (2 * half * aspect * f.w));
+    if (v.box) {
+      // Close to the camera, perspective makes one end of a wide thing much
+      // bigger than the other, so fit what is really seen.
+      const [az, el] = [rad(v.az), rad(v.el)];
+      const back: Vec3 = [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)];
+      const right: Vec3 = [Math.cos(az), 0, -Math.sin(az)];
+      const up: Vec3 = [-Math.sin(el) * Math.sin(az), Math.cos(el), -Math.sin(el) * Math.cos(az)];
+      const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => v.box!.map((h, i) => ((k >> i) & 1 ? h : -h)) as Vec3);
+      const middle = (a: number[]) => (Math.max(...a) + Math.min(...a)) / 2;
+      const span = (a: number[]) => (Math.max(...a) - Math.min(...a)) / 2;
+      let [shiftX, shiftY] = [0, 0];
+      dist = Math.hypot(...v.box) * 4;
+      for (let n = 0; n < 12; n++) {
+        const xs = corners.map((c) => dot(c, right) / ((dist - dot(c, back)) * half * aspect));
+        const ys = corners.map((c) => dot(c, up) / ((dist - dot(c, back)) * half));
+        [shiftX, shiftY] = [middle(xs), middle(ys)];
+        if (f.stand !== undefined) {
+          const spare = Math.max(0, f.w - span(xs));
+          const over = f.stand * 2 - 1 + span(xs) - ox;
+          if (over <= spare) shiftX -= Math.max(-spare, over);
+          shiftY = Math.min(...ys) + f.h;
+        }
+        const near = Math.max(...corners.map((c) => dot(c, back)));
+        dist = Math.max(near * 1.05, near + (dist - near) * Math.max(span(xs) / f.w, span(ys) / f.h));
+      }
+      ox -= shiftX;
+      oy -= shiftY;
+    }
+    return { ...v, dist, ox, oy };
   }
 
   private loc(p: WebGLProgram, name: string) {

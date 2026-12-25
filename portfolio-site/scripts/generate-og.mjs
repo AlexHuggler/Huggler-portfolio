@@ -40,10 +40,11 @@ const page = await context.newPage();
 await page.goto(base, { waitUntil: "networkidle" });
 await page.addStyleTag({
   content: `
-    header nav, header button, header a[aria-label], .hero-foot, .hero .btn { display: none !important; }
-    .hero { min-height: 100svh !important; }
-    .hero h1 { font-size: 64px !important; }
-    .hero .lede { font-size: 29px !important; margin-top: 28px !important; }
+    header, .hero .btn, .hero-words > :last-child { display: none !important; }
+    .hero { min-height: 100svh !important; padding: 0 0 44px !important; }
+    .hero-words { display: block !important; max-width: none !important; padding-inline: 48px !important; }
+    .hero-title { max-width: none !important; font-size: 55px !important; }
+    .hero .lede { max-width: none !important; margin-top: 16px !important; font-size: 30px !important; }
   `,
 });
 await page.evaluate(() => {
@@ -55,5 +56,5 @@ const shot = await page.screenshot({ type: "png" });
 await browser.close();
 
 // Some apps skip preview pictures over a few hundred kilobytes.
-const info = await sharp(shot).png({ palette: true, colours: 256, dither: 0.8, effort: 8 }).toFile(out);
+const info = await sharp(shot).png({ palette: true, colours: 128, dither: 0.6, effort: 10 }).toFile(out);
 console.log(`wrote ${out} (${Math.round(info.size / 1024)} KB)`);

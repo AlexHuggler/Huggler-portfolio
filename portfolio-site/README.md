@@ -55,8 +55,8 @@ which:
    traffic with the lakehouse's dbt pricing and churn rules (seed 42). Charts
    built on it carry a "Scenario" chip.
 
-Career figures from AT&T appear only on narrative pages (Home, About,
-Résumé) and are kept visibly apart from the reproducible numbers. The
+Career figures from AT&T appear only on narrative pages (Home, the detailed
+version at `/story`, About, Résumé) and are kept visibly apart from the reproducible numbers. The
 `/evidence` page lists every metric, its method, its transcript, and what is
 not measured.
 
@@ -65,9 +65,11 @@ not measured.
 | To change | Edit |
 | --- | --- |
 | Site name, links, résumé path | `src/site.config.ts` |
-| Homepage story and sections | `src/pages/index.astro` + `src/components/home/*` |
+| Home page (plain words, for recruiters) | `src/pages/index.astro` |
+| The detailed version (for engineers) | `src/pages/story.astro` + `src/components/home/*` |
 | 3D scenes: what they count and their captions | `src/data/stage.ts` |
 | 3D scenes: how the bars stand | `src/scripts/stage/formations.ts` |
+| 3D figures: which characters they can use | `CHARS` in `scripts/generate_numerals.py`, then run it (needs `pip install fonttools brotli`) |
 | Experience, credentials, stack, principles | `src/data/{experience,credentials,stack,principles}.ts` |
 | Project copy and narrative | `src/content/projects/*.mdx` |
 | Case-study pages | `src/pages/projects/*.astro` + `src/components/{sqlopt,fraud,lakehouse}/*` |
@@ -89,6 +91,9 @@ stands for something countable, and the caption beside it says what.
 
 | Scene | What it counts | Where the count comes from |
 | --- | --- | --- |
+| `money` | $900K a year in fraud losses avoided, $1,000 a bar | `src/data/experience.ts` |
+| `accounts` | 1,200 accounts flagged (the field around them isn't to scale) | `src/data/experience.ts` |
+| `hours` | 400 hours of manual work removed a month | `src/data/experience.ts` |
 | `tower`, `finish` | the 5,040 bars themselves | `BARS` in `formations.ts` |
 | `three`, `forecasts` | leadership forecasts, 3 then 25 (the curves are illustrative) | `src/data/experience.ts` |
 | `field` | 1,200 accounts surfaced | `src/data/experience.ts` |
@@ -96,8 +101,12 @@ stands for something countable, and the caption beside it says what.
 | `tiers` | rows in Bronze, Silver and Gold | `measured.json` |
 | `code` | lines of SQL and the ones with findings | `src/data/sqlopt/corpus.json` |
 
+The first three spell out their own number. `numerals.ts` slices its outline
+into rows and cuts the rows into exactly as many bars as it counts.
+
 An element with `data-scene` puts its scene on the stage; several on one page
-make a scroll story. The canvas survives page navigation, so opening a case
+make a scroll story. With `data-over` the scene stands on its words and
+scrolls away with them. The canvas survives page navigation, so opening a case
 study carries the bars over from the page before.
 
 The stage is an extra, not a dependency. It loads after the page, when the
@@ -232,7 +241,7 @@ curl -sI https://your-domain.com | head -10
 ```
 
 Also visit `https://your-domain.com` and confirm:
-- The bars on the home page re-form as you scroll.
+- "$900K" on the home page builds itself, then re-forms as you scroll.
 - Each project page interactive demo plays smoothly.
 - View transitions animate between routes.
 - Cloudflare Web Analytics shows page views (allow ~5 min).

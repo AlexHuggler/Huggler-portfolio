@@ -10,6 +10,19 @@ engineering / BI / analytics roles. Every design and content decision serves
 one goal: **credibility**. Premium visuals earn attention; honest, measured
 numbers earn trust. Never trade the second for the first.
 
+## Two readers, two pages
+
+- **Home (`/`) is for recruiters and HR.** They give it seconds and may not be
+  technical. It leads with one result, the $900K a year, then the facts they
+  check first (roles, dates, degrees, certifications, location). Plain words
+  only: no tool names, metrics or acronyms outside the list of tools, no more
+  than two short sentences per scene, and one idea per screen.
+- **The detailed version (`/story`) is for engineers.** The whole career,
+  systems, evidence and stack live there, on the project pages and in
+  `/evidence`. New technical depth goes there, never on the home page.
+- A project's `plain` frontmatter line is its description for the first
+  reader; `problem`, `approach` and `tagline` are for the second.
+
 ## Design tokens — single source of truth
 
 All colors live as CSS custom properties in
@@ -44,7 +57,7 @@ can compose alpha (`rgb(var(--color-accent) / 0.4)`).
 | Elevation | `--shadow-2`, `--shadow-3` (tinted by `--color-shadow`) | only things that float: menus, toasts, dialogs. Cards are flat plates with a hairline edge |
 | Motion | `--ease-out`, `--dur-1..3` | every transition; motion transitions are dropped under reduced motion |
 | Tiers | `--tier-bronze/silver/gold` | medallion layers only, as text and marks |
-| Metals and lights | `--metal-raw/bronze/silver/gold`, `--light-*`, `--light-levels` | the 3D stage reads these at runtime; `.key` and the bar markers use the metals |
+| Metals and lights | `--metal-raw/bronze/silver/gold`, `--metal-bullion` (polished gold), `--light-*`, `--light-levels` | the 3D stage reads these at runtime; `.key` and the bar markers use the metals |
 | Second accent text | `--color-accent-2-fg` | bronze text that holds contrast |
 | Solid fill for white text | `--color-accent-solid` | primary buttons, skip link (white holds 5.5:1 in both modes) |
 | Corners | Tailwind `rounded-*` (1–8px, overridden in `tailwind.config.mjs`) | tight, like cut metal; `rounded-full` only for real circles |
@@ -83,6 +96,7 @@ library; the whole thing is `src/scripts/stage/`:
 | File | Job |
 | --- | --- |
 | `formations.ts` | where every bar stands in each scene (`SCENES`) and the camera (`VIEWS`) |
+| `numerals.ts` | cuts a figure such as "$900K" out of exactly as many bars as it counts; outlines come from `scripts/generate_numerals.py` |
 | `shaders.ts` | placement, movement between scenes, lighting, shadows |
 | `stage.ts` | the renderer |
 | `open.ts`, `worker.ts` | how the renderer starts: on the page with a graphics chip, in a worker (stills only) without one |
@@ -98,7 +112,12 @@ Rules:
 - **To use a scene**, put `data-scene` (and `data-side`, the side the words are
   on) on an element, or use `home/Beat.astro` / `shared/PageHeader.astro`.
   Several on a page make a scroll story; one holds still. `data-cue` previews
-  a scene on hover or focus.
+  a scene on hover or focus. `data-over` stands the scene on its words (the
+  element marked `data-ground`) and scrolls it away with them.
+- **Figures.** `money`, `accounts` and `hours` spell out the number they
+  count, one bar per thing. Keep the typed number in the page as well: it is
+  what people see before the stage loads, without WebGL, and in a screen
+  reader. Text and bars both come from `src/data/stage.ts`.
 - **Layers.** `.act` is transparent and plays in front of the stage; `.sheet`
   is opaque and slides over it. Below 900px the scene takes the top half and
   the text scrolls underneath, so the two never overlap.
@@ -158,8 +177,8 @@ more series, text in text tokens rather than series colours.
   "Planned evaluation" headings rather than placeholder values.
 - Real career numbers ($900K+/yr fraud-loss reduction, $2.2B portfolio) come
   from AT&T work (`src/data/experience.ts`, tagged `realized` or `projected`)
-  and appear only on Home, About and Résumé — visibly separate from the
-  reproducible numbers. Do not attribute them to the demo projects.
+  and appear only on Home, the detailed version (`/story`), About and Résumé —
+  visibly separate from the reproducible numbers. Do not attribute them to the demo projects.
 - Never publish the phone number from the résumé PDF.
 
 ## Accessibility bar (extend, never remove)
