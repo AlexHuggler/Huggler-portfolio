@@ -16,7 +16,7 @@ const svg = readFileSync(path.join(pub, "favicon.svg"), "utf8");
 
 const executablePath =
   process.env.CHROMIUM_PATH ??
-  ["/opt/pw-browsers/chromium", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(
+  ["/opt/pw-browsers/chromium", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"].find(
     existsSync,
   );
 
@@ -34,7 +34,7 @@ const page = await browser.newPage();
 for (const { size, name, solid } of sizes) {
   await page.setViewportSize({ width: size, height: size });
   await page.setContent(
-    `<style>body{margin:0;background:${solid ? "#0a0a0c" : "transparent"}}svg{display:block;width:${size}px;height:${size}px}</style>${svg}`,
+    `<style>body{margin:0;background:${solid ? "#0b1c1e" : "transparent"}}svg{display:block;width:${size}px;height:${size}px}</style>${svg}`,
   );
   await page.screenshot({
     path: path.join(pub, name),

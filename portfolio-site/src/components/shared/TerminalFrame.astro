@@ -1,6 +1,6 @@
 ---
 /**
- * TerminalFrame — real command output in a quiet terminal window. Used for
+ * TerminalFrame: real command output on a plain plate. Used for
  * transcripts captured by scripts/measure.py, so the "screenshot" is text:
  * selectable, accessible, and theme-aware.
  */
@@ -14,9 +14,6 @@ const { command, output, caption, class: className } = Astro.props;
 ---
 
 <figure class:list={["terminal", className]}>
-  <div class="terminal-bar" aria-hidden="true">
-    <span></span><span></span><span></span>
-  </div>
   <pre class="terminal-body" tabindex="0"><span class="terminal-prompt">$</span> {`${command}\n${output}`}</pre>
   {caption && <figcaption class="terminal-caption">{caption}</figcaption>}
 </figure>
@@ -24,21 +21,14 @@ const { command, output, caption, class: className } = Astro.props;
 <style>
   .terminal {
     @apply overflow-hidden rounded-xl border border-border bg-surface;
-    box-shadow: var(--shadow-3), var(--highlight);
-  }
-  .terminal-bar {
-    @apply flex items-center gap-1.5 border-b border-border px-3 py-2.5;
-  }
-  .terminal-bar > span {
-    @apply h-2.5 w-2.5 rounded-full bg-border-strong;
   }
   .terminal-body {
-    @apply overflow-x-auto bg-surface-2 p-4 font-mono text-[11.5px] leading-[1.55] text-fg/90;
+    @apply overflow-x-auto bg-surface-2 p-5 font-mono text-[12.5px] leading-[1.55] text-fg/90;
   }
   .terminal-prompt {
     @apply text-accent-fg;
   }
   .terminal-caption {
-    @apply border-t border-border px-4 py-2 font-mono text-[10.5px] text-muted;
+    @apply border-t border-border px-5 py-2.5 text-[13px] text-muted;
   }
 </style>

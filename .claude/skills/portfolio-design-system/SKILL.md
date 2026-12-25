@@ -10,6 +10,19 @@ engineering / BI / analytics roles. Every design and content decision serves
 one goal: **credibility**. Premium visuals earn attention; honest, measured
 numbers earn trust. Never trade the second for the first.
 
+## Two readers, two pages
+
+- **Home (`/`) is for recruiters and HR.** They give it seconds and may not be
+  technical. It leads with one result, the $900K a year, then the facts they
+  check first (roles, dates, degrees, certifications, location). Plain words
+  only: no tool names, metrics or acronyms outside the list of tools, no more
+  than two short sentences per scene, and one idea per screen.
+- **The detailed version (`/story`) is for engineers.** The whole career,
+  systems, evidence and stack live there, on the project pages and in
+  `/evidence`. New technical depth goes there, never on the home page.
+- A project's `plain` frontmatter line is its description for the first
+  reader; `problem`, `approach` and `tagline` are for the second.
+
 ## Design tokens — single source of truth
 
 All colors live as CSS custom properties in
@@ -26,22 +39,30 @@ can compose alpha (`rgb(var(--color-accent) / 0.4)`).
   Diagrams (`diagrams/ArchitectureDiagram.astro`) are SVG styled with token
   classes. `npm run validate` fails the build on a hex or `rgba(` in
   components, pages or layouts (`viz/theme.ts` fallbacks excepted).
-- The signature identity is the **blue → cyan gradient**
-  (`--gradient-accent`). It appears on the nav wordmark plus **one** hero
-  element per page, and in the favicon and OG image. Nowhere else.
+- The palette is ink on brushed silver in light mode, silver on deep petrol in
+  dark, and **verdigris** (the patina on bronze) for links and controls.
+  Bronze, silver and gold are names of data layers here, never decoration:
+  they belong to the medallion scene and tiers and nowhere else. There are no
+  brand gradients, glows, grids or grain; don't bring them back.
+- The mark is two bars in ink and a verdigris one not lined up yet
+  (`components/chrome/Mark.astro`, same drawing in `public/favicon.svg`).
 - `accent` is for fills/buttons; `accent-fg` is for text and links (it holds
   contrast on the page background). Don't swap them.
 
-### Token groups added in 0.2.0
+### Token groups
 
 | Group | Tokens | Use |
 | --- | --- | --- |
 | Type scale | `--step--1` … `--step-5` (fluid `clamp`) | `display-1/2`, `heading-1/2`, `lede`; Tailwind `text-step-*` |
-| Elevation | `--shadow-1..3` (tinted by `--color-shadow`) | cards at rest, hover, dialogs |
+| Elevation | `--shadow-2`, `--shadow-3` (tinted by `--color-shadow`) | only things that float: menus, toasts, dialogs. Cards are flat plates with a hairline edge |
 | Motion | `--ease-out`, `--dur-1..3` | every transition; motion transitions are dropped under reduced motion |
-| Tiers | `--tier-bronze/silver/gold` | medallion layers only |
-| Secondary accent text | `--color-accent-2-fg` | cyan text that holds contrast |
-| Solid fill for white text | `--color-accent-solid` | primary buttons, skip link (white holds 5.2:1 in both modes) |
+| Tiers | `--tier-bronze/silver/gold` | medallion layers only, as text and marks |
+| Bars | `--bar-ink`, `--bar-plain` | the two tones every scene is drawn in; `.key` and the bar markers use the ink |
+| Metals | `--metal-bronze/silver/gold` | the `tiers` scene and its key |
+| Studio lights | `--light-*`, `--light-levels` | read by the 3D stage at runtime, like the bar colours |
+| Second accent text | `--color-accent-2-fg` | bronze text that holds contrast |
+| Solid fill for white text | `--color-accent-solid` | primary buttons, skip link (white holds 5.5:1 in both modes) |
+| Corners | Tailwind `rounded-*` (1–8px, overridden in `tailwind.config.mjs`) | tight, like cut metal; `rounded-full` only for real circles |
 | Amber as small text | `--color-warn-fg` | stub chips, warn severity, caveats (`--color-warn` stays for fills) |
 | Code | `--shiki-*` | Shiki CSS-variables theme (set in `astro.config.mjs`) |
 
@@ -57,17 +78,70 @@ reused as chart series.
 
 ## Typography
 
-- **Space Grotesk Variable** — display (h1–h3, wordmark, section headers).
-- **Inter Variable** — body.
-- **JetBrains Mono Variable** — code, kickers, chips, stat values, labels.
-All via `@fontsource-variable/*`, imported at the top of `global.css`.
+One family, two widths, plus one for code. All via `@fontsource-variable/*`,
+imported at the top of `global.css`.
+
+- **Archivo Variable** — everything. Headings use the wide cut
+  (`font-stretch: var(--wide)`, weight 500–600, tight tracking); text you read
+  is set at normal width.
+- **JetBrains Mono Variable** — code, commands, identifiers and terminal
+  output only. Never for labels, captions or figures.
+- Sentence case everywhere. No all-caps labels above headings, no numbered
+  section markers unless the content is a real sequence, no decorative arrows.
+
+## The 3D stage
+
+One WebGL2 canvas (`#stage` in `BaseLayout.astro`) draws 5,040 bars and
+survives page navigation, so the bars carry over from page to page. No 3D
+library; the whole thing is `src/scripts/stage/`:
+
+| File | Job |
+| --- | --- |
+| `formations.ts` | where every bar stands in each scene (`SCENES`) and the camera (`VIEWS`) |
+| `numerals.ts` | cuts a figure such as "$900K" out of exactly as many bars as it counts; outlines come from `scripts/generate_numerals.py` |
+| `shaders.ts` | placement, movement between scenes, lighting, shadows |
+| `stage.ts` | the renderer |
+| `open.ts`, `worker.ts` | how the renderer starts: on the page with a graphics chip, in a worker (stills only) without one |
+| `director.ts` | connects scroll, pointer, theme and page changes to the renderer |
+
+Rules:
+
+- **Every scene is a unit chart.** The counts come from `src/data/stage.ts`,
+  which reads `experience.ts`, `measured.json` and the SQL corpus; its `keys`
+  hold the captions. Each scene is shown with its key ("one bar is …"). A bar
+  count that isn't a real count, or a scene without a key, breaks the promise
+  the home page makes.
+- **Two tones.** What a scene is about is in ink, the colour of the words;
+  everything around it is plain plates. Ink is dark on a light page and pale
+  on a dark one, so a caption must never name a colour: say "the ones that
+  step out", not "the dark ones". The one exception is `tiers`, which is about
+  layers called Bronze, Silver and Gold (`METALLIC` in `stage.ts`).
+- **To use a scene**, put `data-scene` (and `data-side`, the side the words are
+  on) on an element, or use `home/Beat.astro` / `shared/PageHeader.astro`.
+  Several on a page make a scroll story; one holds still. `data-cue` previews
+  a scene on hover or focus. `data-over` stands the scene on its words (the
+  element marked `data-ground`) and scrolls it away with them.
+- **Figures.** `money`, `accounts` and `hours` spell out the number they
+  count, one bar per thing. Keep the typed number in the page as well: it is
+  what people see before the stage loads, without WebGL, and in a screen
+  reader. Text and bars both come from `src/data/stage.ts`.
+- **Layers.** `.act` is transparent and plays in front of the stage; `.sheet`
+  is opaque and slides over it. Below 900px the scene takes the top half and
+  the text scrolls underneath, so the two never overlap.
+- **Motion.** Bars move only while the reader scrolls, points or changes page.
+  The one looping motion is the opening tower; wherever it plays, include
+  `shared/StageToggle.astro`. Reduced motion, slow machines and machines
+  without a graphics chip get one still per scene behind a short fade.
+- **It is an extra.** It loads after the page, when the browser is idle, and
+  not at all under Save-Data. Without WebGL2 every page still reads complete.
+- Colours and light levels are tokens, so a theme switch re-lights the scene.
 
 ## Charts
 
 Categorical series colors are the `--viz-series-1..6` tokens, validated per
 mode with the dataviz six-checks validator (CVD separation, lightness band,
-chroma floor, contrast) against the actual card surfaces (#111114 dark,
-#ffffff light). If you change any series color, re-validate BOTH modes and
+chroma floor, contrast) against the actual card surfaces (#10272a dark,
+#f4f6f5 light). If you change any series color, re-validate BOTH modes and
 keep the slot order — the ordering is the CVD-safety mechanism.
 
 All charts go through `viz/EChart.tsx` (tree-shaken ECharts): it provides
@@ -110,16 +184,16 @@ more series, text in text tokens rather than series colours.
   "Planned evaluation" headings rather than placeholder values.
 - Real career numbers ($900K+/yr fraud-loss reduction, $2.2B portfolio) come
   from AT&T work (`src/data/experience.ts`, tagged `realized` or `projected`)
-  and appear only on Home, About and Résumé — visibly separate from the
-  reproducible numbers. Do not attribute them to the demo projects.
+  and appear only on Home, the detailed version (`/story`), About and Résumé —
+  visibly separate from the reproducible numbers. Do not attribute them to the demo projects.
 - Never publish the phone number from the résumé PDF.
 
 ## Accessibility bar (extend, never remove)
 
 Skip link, `:focus-visible` outlines, `aria-current` nav state,
 "opens in new tab" labels, `prefers-reduced-motion` honored in both CSS and
-React (`useReducedMotion`), hidden table fallback for every chart, and the
-static HeroPipeline diagram as the reduced-motion experience.
+React (`useReducedMotion`), hidden table fallback for every chart, and still
+scenes (or none) from the 3D stage when motion is reduced.
 
 Since 0.2.0 also: one motion policy (`scripts/motion.ts` + `[data-motion]`,
 `hooks/usePausable.ts`) that pauses off-screen, in hidden tabs and on user
@@ -130,9 +204,11 @@ every few seconds.
 
 ## Regenerating brand assets
 
-- OG image: `node portfolio-site/scripts/generate-og.mjs`
-- Favicon PNG set: `node portfolio-site/scripts/generate-icons.mjs`
-Both render from the token palette; regenerate after any token change.
+- OG image: `node portfolio-site/scripts/generate-og.mjs`, with
+  `npm run preview` running. It photographs the home page.
+- Favicon PNG set: `node portfolio-site/scripts/generate-icons.mjs`, from
+  `public/favicon.svg`.
+Regenerate both after any token change.
 
 ## Companion skill
 

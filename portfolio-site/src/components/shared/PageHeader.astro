@@ -1,0 +1,56 @@
+---
+/**
+ * Page header. With a `scene` it shares the first screen with the 3D stage and
+ * the rest of the page (inside a .sheet) slides over it; without one it is a
+ * plain title and lede.
+ */
+import { keys, type KeyedScene } from "../../data/stage";
+
+interface Props {
+  title: string;
+  scene?: KeyedScene;
+  /** Replaces the scene's usual key; false leaves it out. */
+  note?: string | false;
+  /** Shared-element name, so a title can travel from a link to its page. */
+  morph?: string;
+  /** Widest the title may run, in characters. */
+  measure?: number;
+}
+const { title, scene, note, morph, measure = 18 } = Astro.props;
+---
+
+<section class:list={["page-head container-page", scene && "act page-head-scene"]} data-scene={scene} data-side={scene && "left"}>
+  <div class:list={[scene && "page-head-copy"]}>
+    <slot name="above" />
+    <h1 class="display-2" style={`max-width:${measure}ch`} transition:name={morph}>{title}</h1>
+    <slot />
+    {scene && note !== false && <p class="key mt-9" data-stage-key><span>{note ?? keys[scene]}</span></p>}
+  </div>
+</section>
+
+<style>
+  .page-head {
+    padding-block: clamp(3rem, 8vh, 6rem);
+  }
+  .page-head-scene {
+    display: grid;
+    align-content: center;
+    min-height: min(calc(100svh - 4rem), 54rem);
+  }
+  .page-head-copy {
+    max-width: 28.5rem;
+  }
+  @media (max-width: 899px) {
+    .page-head-scene {
+      min-height: 0;
+      padding-top: calc(46svh - 4rem);
+      padding-bottom: 3rem;
+    }
+    .page-head-copy {
+      max-width: none;
+    }
+    :global(html[data-stage="off"]) .page-head-scene {
+      padding-top: 3rem;
+    }
+  }
+</style>

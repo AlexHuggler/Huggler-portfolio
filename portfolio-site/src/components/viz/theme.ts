@@ -39,47 +39,47 @@ type Fallback = Omit<VizTokens, "mode">;
 /** Static fallbacks mirroring global.css, keyed by mode. */
 const FALLBACK: Record<VizMode, Fallback> = {
   light: {
-    fg: "#111113",
-    muted: "#52525b",
-    accent: "#2563eb",
-    accent2: "#0891b2",
-    border: "#e4e4e7",
-    grid: "#ececef",
-    surface: "#ffffff",
-    surface2: "#f4f4f5",
-    tooltipBg: "#ffffff",
-    success: "#047857",
-    warn: "#b45309",
-    danger: "#b91c1c",
-    tierBronze: "#9c4a1a",
-    tierSilver: "#5b6778",
-    tierGold: "#856404",
-    // Categorical series validated against #ffffff (dataviz six checks).
-    series: ["#2563eb", "#b45309", "#7c3aed", "#059669", "#dc2626", "#0891b2"],
+    fg: "#0e1c1d",
+    muted: "#43524f",
+    accent: "#0f766a",
+    accent2: "#a8702a",
+    border: "#c9d1ce",
+    grid: "#e2e8e6",
+    surface: "#f4f6f5",
+    surface2: "#dde3e1",
+    tooltipBg: "#f4f6f5",
+    success: "#0a6143",
+    warn: "#a85a06",
+    danger: "#a01c1c",
+    tierBronze: "#8f4a1f",
+    tierSilver: "#4b5b63",
+    tierGold: "#735605",
+    // Categorical series validated against #f4f6f5 (dataviz six checks).
+    series: ["#008871", "#b45309", "#6a5acd", "#c0326b", "#1f78b4", "#8a6d00"],
   },
   dark: {
-    fg: "#ededf0",
-    muted: "#a1a1aa",
-    accent: "#3b82f6",
-    accent2: "#22d3ee",
-    border: "#232329",
-    grid: "#1d1d23",
-    surface: "#111114",
-    surface2: "#16161b",
-    tooltipBg: "#16161b",
-    success: "#34d399",
-    warn: "#fbbf24",
-    danger: "#f87171",
-    tierBronze: "#d9915c",
-    tierSilver: "#a3adbd",
-    tierGold: "#eab308",
-    // Categorical series validated against #111114 (dataviz six checks).
-    series: ["#3b82f6", "#d97706", "#a855f7", "#059669", "#ef4444", "#0891b2"],
+    fg: "#e9efec",
+    muted: "#a6b8b4",
+    accent: "#4fb8a8",
+    accent2: "#e0a45a",
+    border: "#20403f",
+    grid: "#1b373a",
+    surface: "#10272a",
+    surface2: "#163135",
+    tooltipBg: "#163135",
+    success: "#5fd6a2",
+    warn: "#f3b95f",
+    danger: "#ff9a8d",
+    tierBronze: "#e0a077",
+    tierSilver: "#b9c6cc",
+    tierGold: "#f0c46c",
+    // Categorical series validated against #10272a (dataviz six checks).
+    series: ["#08ab93", "#d97706", "#8f7ff0", "#e0558c", "#3f97d4", "#b08d14"],
   },
 };
 
 export const MONO = '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace';
-export const SANS = '"Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif';
+export const SANS = '"Archivo Variable", Archivo, ui-sans-serif, system-ui, sans-serif';
 
 /** Read one CSS custom property off <html>, with a fallback. */
 export function cssToken(name: string, fallback: string): string {
@@ -132,7 +132,7 @@ export function tooltip(t: VizTokens, extra: Record<string, unknown> = {}) {
     borderWidth: 1,
     padding: [8, 12],
     textStyle: { color: t.fg, fontSize: 12, fontFamily: SANS },
-    extraCssText: `border-radius:10px;box-shadow:0 12px 28px -12px rgba(0,0,0,${t.mode === "dark" ? 0.7 : 0.18});`,
+    extraCssText: `border-radius:4px;box-shadow:0 12px 28px -12px rgba(0,0,0,${t.mode === "dark" ? 0.7 : 0.18});`,
     axisPointer: {
       type: "line",
       lineStyle: { color: t.muted, width: 1, opacity: 0.5 },
@@ -144,11 +144,11 @@ export function tooltip(t: VizTokens, extra: Record<string, unknown> = {}) {
 
 export function axisLabel(t: VizTokens, extra: Record<string, unknown> = {}) {
   // hideOverlap drops colliding tick labels on narrow charts instead of overprinting them.
-  return { color: t.muted, fontSize: 11, fontFamily: MONO, hideOverlap: true, ...extra };
+  return { color: t.muted, fontSize: 12, fontFamily: SANS, hideOverlap: true, ...extra };
 }
 
 export function axisName(t: VizTokens) {
-  return { color: t.muted, fontSize: 10, fontFamily: MONO, padding: [0, 0, 2, 0] };
+  return { color: t.muted, fontSize: 12, fontFamily: SANS, padding: [0, 0, 2, 0] };
 }
 
 export function axisLine(t: VizTokens) {

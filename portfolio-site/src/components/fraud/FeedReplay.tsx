@@ -138,7 +138,7 @@ export default function FeedReplay(): JSX.Element {
           <table className="w-full min-w-[620px] text-left text-sm">
             <caption className="sr-only">Most recent replayed events, newest first</caption>
             <thead>
-              <tr className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
+              <tr className="text-[13px] text-muted">
                 <th scope="col" className="px-4 py-2.5 font-medium">#</th>
                 <th scope="col" className="px-2 py-2.5 font-medium">Account</th>
                 <th scope="col" className="px-2 py-2.5 font-medium">Merchant</th>
@@ -154,25 +154,25 @@ export default function FeedReplay(): JSX.Element {
                 const meta = VERDICT[v];
                 return (
                   <tr key={e.i} className={`feed-row border-t border-border ${e.label !== "normal" ? "feed-row-labeled" : ""}`}>
-                    <td className="px-4 py-2 font-mono text-[11px] text-muted">{e.i}</td>
+                    <td className="px-4 py-2 font-mono text-[12px] text-muted">{e.i}</td>
                     <td className="px-2 py-2 font-mono text-[12px]">{e.account}</td>
                     <td className="px-2 py-2 text-[13px] text-fg/85">{e.category.replace(/_/g, " ")}</td>
                     <td className="px-2 py-2 font-mono text-[12px]">{e.country}</td>
                     <td className="px-2 py-2 text-right font-mono text-[12px]">${e.amount.toFixed(2)}</td>
                     <td className="px-3 py-2">
-                      <span className={`font-mono text-[11px] ${e.label === "normal" ? "text-muted" : "font-semibold text-fg"}`}>
+                      <span className={`font-mono text-[12px] ${e.label === "normal" ? "text-muted" : "font-semibold text-fg"}`}>
                         {LABEL_TEXT[e.label]}
                       </span>
                     </td>
                     <td className="px-4 py-2">
                       <span className="flex flex-wrap items-center gap-1.5">
                         {v === "clean" ? (
-                          <span className="font-mono text-[11px] text-muted" title={meta.title}>—</span>
+                          <span className="text-[13px] text-muted" title={meta.title}>—</span>
                         ) : (
                           <span className="status-chip" data-status={meta.cls} title={meta.title}>{meta.text}</span>
                         )}
                         {e.flags.map((f) => (
-                          <span key={f} className="font-mono text-[10px] text-muted">{f}</span>
+                          <span key={f} className="font-mono text-[12px] text-muted">{f}</span>
                         ))}
                       </span>
                     </td>
@@ -193,15 +193,15 @@ export default function FeedReplay(): JSX.Element {
               ["False +", stats.fp],
             ].map(([k, v]) => (
               <div key={k as string} className="flex flex-col">
-                <dt className="order-2 text-[11px] text-muted">{k}</dt>
-                <dd className="order-1 font-mono text-lg font-semibold">{v}</dd>
+                <dt className="order-2 text-[13px] text-muted">{k}</dt>
+                <dd className="order-1 font-display text-lg font-semibold">{v}</dd>
               </div>
             ))}
           </dl>
-          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-border" aria-hidden="true">
+          <div className="mt-4 h-1 overflow-hidden rounded-sm bg-border" aria-hidden="true">
             <div className="h-full bg-accent" style={{ width: `${(cursor / EVENTS.length) * 100}%` }} />
           </div>
-          <p className="mt-2 font-mono text-[10px] text-muted">{cursor} / {EVENTS.length} events</p>
+          <p className="mt-2 text-[13px] text-muted">{cursor} / {EVENTS.length} events</p>
           <p className="mt-4 text-xs leading-relaxed text-muted">
             The velocity detector flags one event per account, so most burst events show
             <em> acct caught</em> rather than <em>flagged</em> — the evaluator scores accounts, not events.

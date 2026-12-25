@@ -11,7 +11,8 @@ GitHub Pages, fronted by Cloudflare for HTTPS and analytics. See
 - React 19 islands, hydrated `client:visible`, only where state is needed
 - Tailwind CSS 3 mapped onto CSS-variable design tokens (`src/styles/global.css`)
 - TypeScript strict
-- Space Grotesk (display), Inter (body), JetBrains Mono (code, labels) via `@fontsource-variable`
+- A 3D stage in plain WebGL2, no 3D library (`src/scripts/stage/`); see [The 3D stage](#the-3d-stage)
+- Archivo (headings set wide, text at normal width) and JetBrains Mono (code only) via `@fontsource-variable`
 - Apache ECharts 5, tree-shaken through `src/components/viz/EChart.tsx`
 - Shiki with a CSS-variables theme, so code blocks follow light and dark mode
 
@@ -54,8 +55,8 @@ which:
    traffic with the lakehouse's dbt pricing and churn rules (seed 42). Charts
    built on it carry a "Scenario" chip.
 
-Career figures from AT&T appear only on narrative pages (Home, About,
-Résumé) and are kept visibly apart from the reproducible numbers. The
+Career figures from AT&T appear only on narrative pages (Home, the detailed
+version at `/story`, About, Résumé) and are kept visibly apart from the reproducible numbers. The
 `/evidence` page lists every metric, its method, its transcript, and what is
 not measured.
 
@@ -64,7 +65,11 @@ not measured.
 | To change | Edit |
 | --- | --- |
 | Site name, links, résumé path | `src/site.config.ts` |
-| Homepage sections | `src/pages/index.astro` + `src/components/home/*` |
+| Home page (plain words, for recruiters) | `src/pages/index.astro` |
+| The detailed version (for engineers) | `src/pages/story.astro` + `src/components/home/*` |
+| 3D scenes: what they count and their captions | `src/data/stage.ts` |
+| 3D scenes: how the bars stand | `src/scripts/stage/formations.ts` |
+| 3D figures: which characters they can use | `CHARS` in `scripts/generate_numerals.py`, then run it (needs `pip install fonttools brotli`) |
 | Experience, credentials, stack, principles | `src/data/{experience,credentials,stack,principles}.ts` |
 | Project copy and narrative | `src/content/projects/*.mdx` |
 | Case-study pages | `src/pages/projects/*.astro` + `src/components/{sqlopt,fraud,lakehouse}/*` |
@@ -74,9 +79,47 @@ not measured.
 | SQL reference rewrites | `src/data/sqlopt/rewrites/*.sql` + `rewrite-notes.ts` |
 | Dashboards | `src/pages/visualizations.astro` + `src/components/viz/*` |
 | Résumé PDF | `public/Alexandre_Huggler_Resume.pdf` |
-| OG image | edit `scripts/og-template.html`, then `node scripts/generate-og.mjs` |
-| Favicons | `node scripts/generate-icons.mjs` |
+| OG image | with `npm run preview` running, `node scripts/generate-og.mjs` (it photographs the home page) |
+| Favicons | edit `public/favicon.svg`, then `node scripts/generate-icons.mjs` |
 | Colours, type, spacing | tokens in `src/styles/global.css` (Tailwind maps them in `tailwind.config.mjs`) |
+
+## The 3D stage
+
+One canvas draws 5,040 bars. As a reader scrolls, the bars leave one
+arrangement and settle into the next, and every arrangement is a chart: a bar
+stands for something countable, and the caption beside it says what. What a
+scene is about is in ink, the colour of the words; the rest is plain plates.
+
+| Scene | What it counts | Where the count comes from |
+| --- | --- | --- |
+| `money` | $900K a year in fraud losses avoided, $1,000 a bar | `src/data/experience.ts` |
+| `accounts` | 1,200 accounts flagged (the field around them isn't to scale) | `src/data/experience.ts` |
+| `hours` | 400 hours of manual work removed a month | `src/data/experience.ts` |
+| `tower`, `finish` | the 5,040 bars themselves | `BARS` in `formations.ts` |
+| `three`, `forecasts` | leadership forecasts, 3 then 25 (the curves are illustrative) | `src/data/experience.ts` |
+| `field` | 1,200 accounts surfaced | `src/data/experience.ts` |
+| `wall` | test accounts and the ones caught | `measured.json` |
+| `tiers` | rows in Bronze, Silver and Gold | `measured.json` |
+| `code` | lines of SQL and the ones with findings | `src/data/sqlopt/corpus.json` |
+
+The first three spell out their own number. `numerals.ts` slices its outline
+into rows and cuts the rows into exactly as many bars as it counts.
+
+An element with `data-scene` puts its scene on the stage; several on one page
+make a scroll story. With `data-over` the scene stands on its words and
+scrolls away with them. The canvas survives page navigation, so opening a case
+study carries the bars over from the page before.
+
+The stage is an extra, not a dependency. It loads after the page, when the
+browser is idle, and is skipped under Save-Data and where WebGL2 is missing;
+the page reads complete without it. The renderer stops when nothing moves and
+re-lights itself when the theme changes. Its colours are tokens in
+`global.css`.
+
+Some readers get one still per scene instead of motion: those who ask for
+reduced motion, machines too slow to keep up, and machines without a graphics
+chip (virtual desktops, remote sessions, and most Lighthouse runs), where a
+worker draws the stills so the page never waits for them.
 
 ## Interactive surfaces
 
@@ -96,7 +139,8 @@ not measured.
 
 All motion follows one policy (`src/scripts/motion.ts`,
 `src/hooks/usePausable.ts`): it respects `prefers-reduced-motion`, pauses
-off-screen and in hidden tabs, and every animation has a pause control.
+off-screen and in hidden tabs, and every looping animation has a pause
+control. The 3D stage follows the same policy (`src/scripts/stage/director.ts`).
 
 ## Environment
 
@@ -198,6 +242,7 @@ curl -sI https://your-domain.com | head -10
 ```
 
 Also visit `https://your-domain.com` and confirm:
+- "$900K" on the home page builds itself, then re-forms as you scroll.
 - Each project page interactive demo plays smoothly.
 - View transitions animate between routes.
 - Cloudflare Web Analytics shows page views (allow ~5 min).
@@ -232,7 +277,8 @@ hosting to Cloudflare Pages directly, the file becomes authoritative.
 - No hard-coded colours in components; read tokens (`npm run validate` enforces it).
 - No number in copy that isn't in `measured.json` or computed from an exported artifact. Simulated data always carries a chip.
 - No real API keys committed. The optional Worker is the only path to live API calls.
-- Every chart has a table view; every animation has a pause control.
+- Every chart has a table view; every looping animation has a pause control.
+- Every 3D scene shows a real count and says what one bar stands for.
 
 ## Performance budget
 

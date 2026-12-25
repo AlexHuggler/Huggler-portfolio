@@ -2,6 +2,7 @@
 import { execSync } from "node:child_process";
 import { siteConfig } from "../site.config";
 import { measured, measuredLabel } from "../data/measured";
+import Mark from "./chrome/Mark.astro";
 
 const columns = [
   {
@@ -16,6 +17,7 @@ const columns = [
   {
     label: "Explore",
     links: [
+      { href: "/story", label: "The detailed version" },
       { href: "/visualizations", label: "Dashboards" },
       { href: "/evidence", label: "Evidence ledger" },
       { href: "/about", label: "About" },
@@ -35,62 +37,66 @@ try {
 const year = new Date().getFullYear();
 ---
 
-<footer data-site-footer class="mt-24 border-t border-border">
-  <div class="container-page py-14">
-    <div class="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
-      <div>
-        <p class="font-display text-base font-semibold tracking-tight">{siteConfig.name}</p>
-        <p class="mt-2 max-w-xs text-sm leading-relaxed text-muted">
-          {siteConfig.title} in {siteConfig.location}. Production data platforms,
-          analytics engineering, and applied AI for data teams.
+<footer data-site-footer class="sheet border-t border-border">
+  <div class="container-page py-14 md:py-16">
+    <div class="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[1.6fr_1fr_1fr_1.2fr]">
+      <div class="col-span-2 md:col-span-1">
+        <p class="flex items-center gap-2.5 font-display text-base font-semibold tracking-tight">
+          <Mark class="h-[18px] w-auto" />
+          {siteConfig.name}
         </p>
-        <p class="mt-4 inline-flex items-center gap-2 font-mono text-[11px] text-muted">
-          <span class="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true"></span>
-          Open to senior DE / AE roles
+        <p class="mt-4 max-w-xs text-sm leading-relaxed text-muted">
+          {siteConfig.title} in {siteConfig.location}. Open to senior data engineering and
+          analytics engineering roles.
         </p>
       </div>
       {columns.map((col) => (
-        <nav aria-label={`Footer — ${col.label}`}>
-          <p class="kicker">{col.label}</p>
-          <ul class="mt-4 space-y-2.5 text-sm">
+        <nav aria-label={`Footer: ${col.label}`}>
+          <p class="text-sm font-medium">{col.label}</p>
+          <ul class="mt-3 text-sm">
             {col.links.map((link) => (
-              <li>
-                <a href={link.href} class="rounded-sm text-muted hover:text-fg">{link.label}</a>
-              </li>
+              <li><a href={link.href} class="footer-link">{link.label}</a></li>
             ))}
           </ul>
         </nav>
       ))}
       <div>
-        <p class="kicker">Contact</p>
-        <ul class="mt-4 space-y-2.5 text-sm">
-          <li><a href={`mailto:${siteConfig.email}`} class="rounded-sm text-muted hover:text-fg">{siteConfig.email}</a></li>
+        <p class="text-sm font-medium">Contact</p>
+        <ul class="mt-3 text-sm">
+          <li><a href={`mailto:${siteConfig.email}`} class="footer-link">{siteConfig.email}</a></li>
           <li>
-            <a href={siteConfig.linkedin} target="_blank" rel="noopener noreferrer" class="rounded-sm text-muted hover:text-fg">
-              LinkedIn <span aria-hidden="true">↗</span><span class="sr-only">(opens in new tab)</span>
+            <a href={siteConfig.linkedin} target="_blank" rel="noopener noreferrer" class="footer-link">
+              LinkedIn<span class="sr-only"> (opens in new tab)</span>
             </a>
           </li>
           <li>
-            <a href={siteConfig.github} target="_blank" rel="noopener noreferrer" class="rounded-sm text-muted hover:text-fg">
-              GitHub <span aria-hidden="true">↗</span><span class="sr-only">(opens in new tab)</span>
+            <a href={siteConfig.github} target="_blank" rel="noopener noreferrer" class="footer-link">
+              GitHub<span class="sr-only"> (opens in new tab)</span>
             </a>
           </li>
         </ul>
       </div>
     </div>
 
-    <div class="mt-12 flex flex-col gap-3 border-t border-border pt-6 font-mono text-[11px] text-muted md:flex-row md:items-center md:justify-between">
+    <div class="mt-12 flex flex-col gap-2 border-t border-border pt-6 text-[13px] leading-relaxed text-muted md:flex-row md:justify-between md:gap-8">
       <p>
-        © {year} {siteConfig.name} · Demo metrics last measured {measuredLabel()} on synthetic data (seed 42) —
-        <a href="/evidence" class="link">methodology</a>
+        © {year} {siteConfig.name}. Demo metrics were last measured in {measuredLabel()} on synthetic data (seed 42).
+        <a href="/evidence" class="link">How they're measured</a>
       </p>
-      <p class="flex items-center gap-3">
-        <span>Astro · ECharts · Tailwind</span>
-        <span aria-hidden="true">·</span>
+      <p>
         <a href={`${siteConfig.githubRepo}/commit/${sha}`} target="_blank" rel="noopener noreferrer" class="hover:text-fg" title={`Built from commit ${sha}; measurements from ${measured.measuredOn}`}>
-          build {sha}<span class="sr-only"> (opens in new tab)</span>
+          Build {sha}<span class="sr-only"> (opens in new tab)</span>
         </a>
       </p>
     </div>
   </div>
 </footer>
+
+<style>
+  .footer-link {
+    @apply inline-block py-1.5 text-muted;
+  }
+  .footer-link:hover {
+    @apply text-fg;
+  }
+</style>

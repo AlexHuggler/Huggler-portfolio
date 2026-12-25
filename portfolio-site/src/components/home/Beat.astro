@@ -1,0 +1,24 @@
+---
+/**
+ * One beat of the home page story: a block of words and the scene that plays
+ * beside it. `scene` names a formation in scripts/stage/formations.ts; the
+ * key under the text says what one bar stands for.
+ */
+import { keys, type KeyedScene } from "../../data/stage";
+
+interface Props {
+  scene: KeyedScene;
+  side?: "left" | "right";
+  title?: string;
+  class?: string;
+}
+const { scene, side = "left", title, class: className } = Astro.props;
+---
+
+<article class:list={["beat", className]} data-scene={scene} data-side={side}>
+  <div>
+    {title && <h3 class="beat-title">{title}</h3>}
+    <slot />
+    <p class="key mt-8"><span>{keys[scene]}</span></p>
+  </div>
+</article>

@@ -27,7 +27,7 @@ const queries = corpus.queries;
           {queries.map((q) => (
             <th scope="col" class="cov-th" title={categoryTitle[q.category]}>
               <span class="font-mono">{String(q.n).padStart(2, "0")}</span>
-              <span class="mt-0.5 block font-sans text-[10px] font-normal normal-case tracking-normal text-muted">{categoryTitle[q.category]}</span>
+              <span class="mt-0.5 block font-sans text-[13px] font-normal normal-case tracking-normal text-muted">{categoryTitle[q.category]}</span>
             </th>
           ))}
           <th scope="col" class="cov-th">Fires</th>
@@ -63,7 +63,7 @@ const queries = corpus.queries;
     </table>
   </div>
   <p class="border-t border-border px-5 py-3 text-[13px] leading-relaxed text-fg/90">
-    <span class="mr-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-accent-fg">Takeaway</span>
+    <span class="mr-1.5 text-[13px] font-medium text-accent-fg">Takeaway</span>
     {corpus.summary.rulesNeverFired.filter((r) => r !== "parse_error").join(" and ")} never fire here —
     the corpus needs a cross-join case, and the benchmark needs to pass partition columns.
   </p>
@@ -71,7 +71,7 @@ const queries = corpus.queries;
 
 <style>
   .cov-th {
-    @apply border-b border-border px-3 pb-3 text-center font-mono text-[11px] font-medium uppercase tracking-wider text-muted;
+    @apply border-b border-border px-3 pb-3 text-center text-[13px] font-medium text-muted;
   }
   .cov-td {
     @apply border-b border-border px-3 py-2.5;

@@ -1,0 +1,245 @@
+---
+/**
+ * The detailed version: the career, the three systems, the evidence and the
+ * stack, for engineers and hiring managers who want all of it. The home page
+ * tells the same story in plain words.
+ */
+import { getCollection } from "astro:content";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SectionHeader from "../components/shared/SectionHeader.astro";
+import StageToggle from "../components/shared/StageToggle.astro";
+import Beat from "../components/home/Beat.astro";
+import ProjectBeat from "../components/home/ProjectBeat.astro";
+import EvidenceSplit from "../components/home/EvidenceSplit.astro";
+import Principles from "../components/home/Principles.astro";
+import StackExplorer from "../components/home/StackExplorer.astro";
+import { siteConfig } from "../site.config";
+import { metric, projectMetrics } from "../data/measured";
+import { certifications, education } from "../data/credentials";
+import { roles, monthLabel, yearsOfExperience } from "../data/experience";
+import { keys, type projectScene } from "../data/stage";
+import { capitalize, inWords } from "../lib/words";
+
+const projects = (await getCollection("projects")).sort((a, b) => a.data.order - b.data.order);
+// Lead each project with its two most telling measured results.
+const leadMetrics: Record<string, string[]> = {
+  "fraud-signals": ["fraud.geo.pr", "fraud.throughput"],
+  "telecom-lakehouse": ["telecom.dbt", "telecom.transform"],
+  "ai-sql-optimizer": ["sqlopt.findings", "sqlopt.latency"],
+};
+const lead = (slug: string) =>
+  (leadMetrics[slug] ?? []).map((id) => projectMetrics(slug).find((m) => m.id === id)).filter((m) => m !== undefined);
+
+const [fraudRole, forecastRole] = roles;
+const years = yearsOfExperience();
+const masters = education[0];
+const velocityPrecision = metric("fraud.velocity.pr").value.split(" / ")[0];
+---
+
+<BaseLayout
+  title="The detailed version"
+  description={siteConfig.valueProp}
+>
+  <!-- Opening: raw records winding into a stack -->
+  <section id="hero" class="act hero container-page" data-scene="tower" data-side="left">
+    <div class="hero-copy">
+      <h1 class="display-1">I build the data platforms fraud and revenue teams run on.</h1>
+      <p class="lede mt-6">
+        I'm Alex, a senior data engineer in Dallas. {capitalize(inWords(years))} years at AT&amp;T on PySpark,
+        Azure Databricks and Delta Lake: first a ~$2.2B forecasting portfolio, now nationwide fraud
+        investigations.
+      </p>
+      <div class="mt-8 flex flex-wrap items-center gap-2 sm:gap-3">
+        <a class="btn btn-primary btn-lg" href="#work">See the work</a>
+        <a class="btn btn-lg" href="/resume">Résumé</a>
+        <a class="btn btn-ghost btn-lg" href="/contact">Get in touch</a>
+      </div>
+    </div>
+    <div class="hero-foot">
+      <p class="key max-w-[34rem]"><span>{keys.tower}</span></p>
+      <StageToggle />
+    </div>
+  </section>
+
+  <!-- The career, in three beats -->
+  <section id="experience" class="act container-page" aria-labelledby="experience-title">
+    <h2 id="experience-title" class="sr-only">{capitalize(inWords(years))} years at AT&amp;T</h2>
+
+    <Beat scene="three" title="I started as the person who needed the data.">
+      <p class="mt-5 leading-relaxed text-muted">
+        I came to data through economics and business analytics, and spent my first years at AT&amp;T
+        building forecasts for a ~$2.2B-a-year portfolio. That's where I learned that a pipeline is
+        only as good as the decision it supports, and that the hardest part is usually agreeing what
+        the numbers mean.
+      </p>
+      <p class="mt-5 text-sm leading-relaxed">
+        {forecastRole.title.replace(" — ", ", ")}<br />
+        <span class="text-muted">{monthLabel(forecastRole.start)} to {monthLabel(forecastRole.end)}</span>
+      </p>
+    </Beat>
+
+    <Beat scene="forecasts" title="Three forecasts became twenty-five.">
+      <p class="mt-5 leading-relaxed text-muted">
+        I designed and shipped the automated framework behind them on Azure: Databricks, SQL and
+        scheduled orchestration. It took roughly 400 hours of manual work out of every month.
+        Alongside it I built the financial, HR and time-reporting datasets that served 1 SVP, 7 VPs
+        and 25 AVPs.
+      </p>
+    </Beat>
+
+    <Beat scene="field" title="Now I look for the accounts that don't add up.">
+      <p class="mt-5 leading-relaxed text-muted">
+        Since 2023 I've owned production PySpark pipelines for nationwide fraud investigations:
+        billing, device and authentication data, on daily and intraday deadlines. The alerting
+        surfaced more than 1,200 anomalous accounts, and a fraud-pattern pipeline cut losses by
+        $900K a year.
+      </p>
+      <p class="mt-5 text-sm leading-relaxed">
+        {fraudRole.title.replace(" — ", ", ")}<br />
+        <span class="text-muted">{monthLabel(fraudRole.start)} to now</span>
+      </p>
+      <a href="/about#experience" class="link mt-5 inline-block">Both roles in full</a>
+    </Beat>
+  </section>
+
+  <!-- The work -->
+  <section id="work" class="act container-page scroll-mt-16" aria-labelledby="work-title">
+    <Beat scene="tests">
+      <h2 id="work-title" class="beat-title">Three systems you can run yourself.</h2>
+      <p class="mt-5 leading-relaxed text-muted">
+        My production code stays at AT&amp;T. These show the same craft on synthetic data, and each
+        one publishes what it measured and what it hasn't yet.
+      </p>
+      <p class="mt-5 flex flex-wrap gap-x-6 gap-y-2">
+        <a href="/projects" class="link">Compare all three</a>
+        <a href="/visualizations" class="link">Open the dashboards</a>
+      </p>
+    </Beat>
+    {projects.map((p, i) => (
+      <ProjectBeat
+        slug={p.slug as keyof typeof projectScene}
+        title={p.data.title}
+        problem={p.data.problem}
+        repoUrl={p.data.repoUrl}
+        metrics={lead(p.slug)}
+        side={i % 2 === 0 ? "right" : "left"}
+      >
+        {p.slug === "fraud-signals" && (
+          <p class="mt-5 text-sm leading-relaxed text-muted">
+            The velocity rule isn't this clean. Its {velocityPrecision} precision, and the fix, are in the case study.
+          </p>
+        )}
+      </ProjectBeat>
+    ))}
+  </section>
+
+  <div class="sheet border-y border-border">
+    <section id="evidence" class="container-page scroll-mt-16 py-20 md:py-28" aria-label="Evidence">
+      <SectionHeader
+        title="Two kinds of proof, kept apart on purpose"
+        description="What I did in production, and what you can check yourself. They answer different questions, so they never share a table."
+      />
+      <EvidenceSplit />
+    </section>
+
+    <section id="principles" class="container-page scroll-mt-28 pb-20 md:pb-28" aria-label="How I work">
+      <SectionHeader
+        title="How I work, and where it shows"
+        description="Each principle links to the place it's practised, so none of them is a slogan."
+      />
+      <Principles />
+    </section>
+
+    <section id="stack" class="container-page scroll-mt-28 pb-20 md:pb-28" aria-label="Stack">
+      <SectionHeader
+        title="Tools, filtered by evidence"
+        description="Proficiency follows the résumé's own wording. Pick a tool to see whether it's production experience, a portfolio build, or familiarity."
+      />
+      <StackExplorer />
+      <p class="mt-8 max-w-[68ch] leading-relaxed text-muted">
+        Microsoft certified: {certifications.map((c) => `${c.name} (${c.code})`).join(" and ")}. {masters.degree} in {masters.field}, {masters.school.replace("The ", "")}.
+      </p>
+    </section>
+  </div>
+
+  <!-- Close: the same bars, all in place -->
+  <section id="contact" class="act container-page closing" data-scene="finish" data-side="left" aria-labelledby="cta-title">
+    <div class="max-w-[36rem]">
+      <h2 id="cta-title" class="display-2">Hiring for data platforms, analytics engineering, or fraud analytics?</h2>
+      <p class="lede mt-5">
+        I'm open to senior data engineering and analytics engineering roles: remote, hybrid, or
+        onsite in Dallas.
+      </p>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a class="btn btn-primary btn-lg" href="/contact">Contact me</a>
+        <a class="btn btn-lg" href={siteConfig.resumePath}>Download résumé</a>
+      </div>
+      <p class="key mt-10"><span>{keys.finish}</span></p>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .hero {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: calc(100svh - 4rem);
+    padding-bottom: 2rem;
+  }
+  .hero-copy :global(.lede) {
+    max-width: 38rem;
+  }
+  /* Sized by the shorter side of the screen, so the streams stay above it. */
+  .hero h1 {
+    max-width: 13.4em;
+    font-size: clamp(2.375rem, min(4.15vw, 7.6svh), 5rem);
+  }
+  .hero-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 2rem;
+    margin-top: clamp(1.5rem, 4.5svh, 3.25rem);
+  }
+  .closing {
+    display: grid;
+    align-content: center;
+    min-height: 100svh;
+    padding-block: 6rem;
+  }
+  @media (max-width: 899px) {
+    .hero h1 {
+      font-size: clamp(2.25rem, 9.6vw, 4rem);
+    }
+    .hero {
+      justify-content: flex-start;
+      min-height: 0;
+      padding-top: calc(50svh - 4.25rem);
+      padding-bottom: 4rem;
+    }
+    .hero :global(.lede) {
+      margin-top: 1rem;
+      font-size: 1rem;
+    }
+    .hero :global(.btn-lg) {
+      padding: 0.65rem 1.1rem;
+    }
+    .hero :global(.btn-ghost) {
+      padding-inline: 0.35rem;
+    }
+    .closing {
+      align-content: start;
+      padding-top: 52svh;
+      padding-bottom: 3rem;
+    }
+    :global(html[data-stage="off"]) .hero {
+      padding-top: 3rem;
+    }
+    :global(html[data-stage="off"]) .closing {
+      min-height: 0;
+      padding-block: 4rem;
+    }
+  }
+</style>

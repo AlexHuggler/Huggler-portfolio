@@ -2,6 +2,137 @@
 
 All notable changes to the portfolio site. Versions follow `package.json`.
 
+## 0.4.1 — 2026-12-24
+
+Ink instead of gold. The bars are drawn in the colour of the words, so the big
+number reads as part of its sentence. No word, number or layout changed apart
+from five captions that named a colour.
+
+### The 3D stage
+
+- **Two tones, one rule.** What a scene is about is in ink (`--bar-ink`);
+  everything around it is plain plates (`--bar-plain`). Ink is deep petrol on
+  a light page and silver on a dark one, as the type is.
+- The finish is satin instead of polished: softer reflections, light that
+  falls off toward the floor, a bright line only on the upper edges, and a
+  sheen instead of a flash when a figure is complete.
+- In the opening, plain plates turn to ink as they lock into place. The tower
+  at the top of `/story` does the same.
+- Only the lakehouse scene keeps bronze, silver and gold, in calmer shades,
+  because those are the names of its layers. Bars change finish in flight, one
+  by one.
+
+### The rest of the site
+
+- The mark and icons are two bars in ink and one in verdigris.
+- Captions no longer name a colour, which would be wrong in one of the themes.
+- New link-preview image.
+
+## 0.4.0 — 2026-12-24
+
+A home page anyone can follow in ten seconds. It leads with one result, the
+$900K a year in fraud losses avoided at AT&T, in plain words. The 0.3.0 home
+page is unchanged at `/story`, for engineers. No measured number, career
+figure or project claim changed.
+
+### Home
+
+- **One result first.** "$900K" stands across the opening screen, built from
+  900 gold bars at $1,000 each. Beside it are the facts a recruiter looks for
+  first: current and previous role, dates, degrees, certifications, location.
+- **Two more results** follow the same idea: 1,200 flagged accounts, one gold
+  bar each, and 400 hours of manual work removed a month, one bar each.
+- Experience, tools (grouped for matching against a job description) and three
+  projects come next, with no jargon outside the list of tools.
+- The number is typed text from the first paint. The 3D version replaces it
+  once loaded, so nobody waits for it and screen readers get the real words.
+
+### The rest of the site
+
+- **`/story`** is the previous home page, now called the detailed version.
+  The footer, the search box and the home page link to it.
+- The menu is down to Projects, About, Résumé and Contact. Dashboards and the
+  evidence ledger stay in the footer and in the pages they belong to.
+- Every project has a one-sentence plain description (`plain` in its
+  frontmatter), used on the home page and the project list.
+- The stack list keeps Claude Code (used at AT&T) apart from the Claude API
+  (used in the SQL Optimizer), as the résumé does.
+
+### The 3D stage
+
+- `numerals.ts` slices the outline of any figure in the site's typeface into
+  exactly as many bars as the figure counts. `scripts/generate_numerals.py`
+  exports the outlines.
+- A scene can stand on its words and scroll away with them (`data-over`).
+  Bars never cross the words above or below them.
+- Gold in the figures and the closing tower is polished, and a highlight
+  crosses each figure once when it is complete.
+
+### Tooling
+
+- `npm run qa` covers `/story` and the new opening: it builds, comes to rest
+  on its own, and reads as text before the stage loads and without WebGL.
+
+## 0.3.0 — 2026-12-24
+
+The site tells its story in 3D. One canvas of 5,040 metal bars re-forms as you
+scroll, and every arrangement is a chart of a real count. No measured number,
+career figure or project claim changed.
+
+### Home
+
+- **A scroll story** replaces the stacked sections: raw records winding into a
+  tower, three forecasts becoming twenty-five, the accounts that stand out in
+  a field, one scene per project, and the same bars in place at the end. Each
+  scene has a caption saying what one bar stands for.
+- Evidence, principles and stack follow as plain pages, with career figures
+  still kept apart from reproducible ones.
+
+### The 3D stage
+
+- `src/scripts/stage/`: a small WebGL2 renderer with no 3D library. Scenes
+  are built from `src/data/stage.ts`, which reads `experience.ts`,
+  `measured.json` and the SQL corpus, so a re-measured project changes its
+  scene and its caption together.
+- The canvas survives page navigation. Each case study, the project list,
+  About and Contact open with their own scene, and the bars travel there from
+  the page before. Pointing at a project in the list previews its scene.
+- It loads after the page when the browser is idle, and never under Save-Data.
+  Without WebGL2 every page reads complete.
+- Same motion policy as before: nothing runs off-screen or in a hidden tab,
+  the one looping scene has a pause control, and reduced motion gets still
+  scenes. So do machines that can't keep up, and machines without a graphics
+  chip, where a worker draws the stills.
+
+### Design system
+
+- New palette from the metals in the scene: brushed silver (light), deep
+  petrol (dark), verdigris for links and controls. The blue-cyan gradient,
+  grid, glow and grain are gone.
+- One typeface in two widths (Archivo), with JetBrains Mono kept for code.
+  Space Grotesk and Inter are removed. Small all-caps monospace labels became
+  sentence-case text at a readable size.
+- Tight corners, flat plates with a hairline edge, and shadows only on things
+  that float.
+- New chart colours, re-validated in both themes for colour-blind separation
+  and contrast. New mark, favicons and link-preview picture.
+
+### Other pages
+
+- A shared page header carries the scene and its caption. The project list
+  replaces the screenshot cards. The case studies keep every demo, metric and
+  caveat; captured terminal output now sits under the metrics it belongs to.
+
+### Tooling
+
+- `npm run qa` also checks the stage: it starts, pauses, holds still with
+  reduced motion, survives navigation, and the pages work without WebGL.
+- `scripts/generate-og.mjs` photographs the home page instead of a separate
+  template.
+- Removed: `HeroPipeline`, `WorkRow`, `ExperienceTeaser`, `reveal.ts`,
+  `og-template.html`, two terminal screenshots whose output is on the pages as
+  text, and the Inter and Space Grotesk packages.
+
 ## 0.2.1 — 2026-10-05
 
 Follows the SQL optimizer's live benchmark and EXPLAIN step (PR #16), and

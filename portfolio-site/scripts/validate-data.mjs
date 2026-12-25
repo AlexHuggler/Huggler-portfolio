@@ -34,7 +34,7 @@ for (const dir of ["components", "pages", "layouts"]) {
     if (file.endsWith(join("viz", "theme.ts"))) continue;
     readFileSync(file, "utf8").split("\n").forEach((line, i) => {
       // <meta name="theme-color"> needs literal colors; nothing else may.
-      if (line.includes("theme-color") || line.includes('"#0a0a0c" : "#fafafa"')) return;
+      if (line.includes("theme-color")) return;
       const code = line.replace(/https?:\/\/\S+/g, "").replace(/href=\{?["'`][^"'`]*#[^"'`]*["'`]/g, "");
       if (colorRe.test(code) && !/data-(hash|tabs)|#q\d|#[a-z]+-/.test(code.match(colorRe)?.[0] ?? "")) {
         problems.push(`${rel(file)}:${i + 1} hard-coded color: ${line.trim().slice(0, 100)}`);

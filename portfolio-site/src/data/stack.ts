@@ -70,7 +70,8 @@ export const stack: StackItem[] = [
 
   { name: "Power BI", group: "BI & AI tooling", level: "core", projects: [] },
   { name: "Tableau", group: "BI & AI tooling", level: "core", projects: [] },
-  { name: "Claude API / Claude Code", group: "BI & AI tooling", level: "core", production: true, projects: ["ai-sql-optimizer"] },
+  { name: "Claude Code", group: "BI & AI tooling", level: "core", production: true, projects: [] },
+  { name: "Claude API", group: "BI & AI tooling", level: "core", projects: ["ai-sql-optimizer"] },
   { name: "GitHub Copilot", group: "BI & AI tooling", level: "core", production: true, projects: [] },
   { name: "sqlglot", group: "BI & AI tooling", level: "familiar", projects: ["ai-sql-optimizer"] },
 ];

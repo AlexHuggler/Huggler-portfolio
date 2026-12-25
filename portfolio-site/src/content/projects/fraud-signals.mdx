@@ -1,6 +1,7 @@
 ---
 title: "Real-Time Fraud Signals Pipeline"
 tagline: "Kafka -> Spark Structured Streaming -> Delta, plus three fraud detectors evaluated against labeled ground truth."
+plain: "Spots an account being used in two far-apart places at almost the same time, which is how stolen accounts often give themselves away."
 order: 1
 stack:
   - "Apache Kafka"
@@ -17,7 +18,6 @@ demonstrates:
   - "Detector evaluation vs ground truth"
   - "Fraud analytics architecture"
   - "Production-style local dev"
-screenshot: "fraud-dashboard.png"
 runCommand: "make install && make eval"
 docs:
   - { label: "README", path: "README.md" }

@@ -1,0 +1,169 @@
+/*
+ * The 3D stage and the page layers around it.
+ *
+ *   #stage   one fixed canvas, kept alive across page navigations
+ *   .act     content that plays in front of it (transparent)
+ *   .sheet   ordinary content that slides over it (opaque)
+ *
+ * On wide screens the scene fills the viewport behind the text. On narrow ones
+ * it takes the top half and the text scrolls underneath, so words and bars
+ * never sit on top of each other.
+ */
+#stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 600ms ease, visibility 0s 600ms;
+}
+#stage[data-on] {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 900ms ease;
+}
+#stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.act {
+  position: relative;
+  z-index: 1;
+}
+.sheet {
+  position: relative;
+  z-index: 3;
+  background: rgb(var(--color-bg));
+}
+
+/* One beat of the story: a block of text beside its scene. */
+.beat {
+  display: grid;
+  min-height: 118svh;
+  align-content: center;
+}
+.beat > * {
+  width: min(100%, 27.5rem);
+}
+.beat[data-side="right"] > * {
+  justify-self: end;
+}
+.beat-title {
+  font-size: clamp(1.875rem, 1.35rem + 1.75vw, 3.125rem);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  font-weight: 500;
+}
+
+/* The key: what one bar stands for in this scene. */
+.key {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 0.75rem;
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: rgb(var(--color-muted));
+}
+.key::before {
+  content: "";
+  width: 26px;
+  height: 8px;
+  margin-top: 0.42em;
+  border-radius: 1px;
+  background: var(--bar, var(--bar-ink));
+}
+/* The one scene drawn in metal shows all three. On a light page silver needs
+   to be a shade darker than the page to be seen. */
+[data-scene="tiers"] .key {
+  --bar: linear-gradient(
+    90deg,
+    var(--metal-bronze) 0 8px, transparent 0 9px,
+    var(--silver, rgb(var(--color-border-strong))) 0 17px, transparent 0 18px,
+    var(--metal-gold) 0
+  );
+}
+:root.dark [data-scene="tiers"] .key {
+  --silver: var(--metal-silver);
+}
+
+.stage-toggle {
+  @apply inline-flex items-center gap-2 rounded-md py-1.5 text-sm text-muted;
+  transition: color var(--dur-2) ease;
+}
+.stage-toggle:hover {
+  @apply text-fg;
+}
+/* No stage, nothing to pause. */
+html:not([data-stage="on"]) .stage-toggle {
+  visibility: hidden;
+}
+
+@media (max-width: 899px) {
+  html {
+    --stage-h: 50svh;
+  }
+  /* Room for a wide, low scene, and never less than it takes to read one. */
+  html[data-stage-size="low"] {
+    --stage-h: max(40svh, 15rem);
+  }
+  #stage {
+    bottom: auto;
+    height: var(--stage-h);
+    z-index: 2;
+  }
+  #stage[data-on] {
+    background: linear-gradient(rgb(var(--color-bg)) calc(100% - 2.5rem), rgb(var(--color-bg) / 0));
+  }
+  #stage canvas {
+    -webkit-mask-image: linear-gradient(black calc(100% - 5rem), transparent);
+    mask-image: linear-gradient(black calc(100% - 5rem), transparent);
+  }
+  html[data-beats="one"] #stage {
+    position: absolute;
+    z-index: 0;
+  }
+  .beat {
+    min-height: 84svh;
+  }
+  .beat > *,
+  .beat[data-side="right"] > * {
+    width: 100%;
+    justify-self: start;
+  }
+  /* Without WebGL the text needs no room for the scene. */
+  html[data-stage="off"] .beat {
+    min-height: 0;
+    padding-block: 3rem;
+  }
+}
+
+/* Stills: for reduced motion, and for machines too slow to move the scene. */
+html[data-stills] #stage,
+html[data-stills] #stage[data-on] {
+  transition: opacity 160ms linear;
+}
+html[data-stills] .stage-toggle {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #stage,
+  #stage[data-on] {
+    transition: opacity 160ms linear;
+  }
+  .stage-toggle {
+    display: none;
+  }
+}
+
+@media print {
+  .beat {
+    min-height: 0;
+    padding-block: 1.5rem;
+  }
+  .stage-toggle {
+    display: none;
+  }
+}
