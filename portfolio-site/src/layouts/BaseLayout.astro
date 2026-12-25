@@ -6,8 +6,9 @@ import { siteConfig } from "../site.config";
 import { ClientRouter } from "astro:transitions";
 import CommandPalette from "../components/chrome/CommandPalette.astro";
 import Toast from "../components/chrome/Toast.astro";
-import interWoff2 from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
-import groteskWoff2 from "@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url";
+import { stageData } from "../data/stage";
+import { ROOMY } from "../scripts/stage/roomy";
+import archivoWoff2 from "@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2?url";
 
 interface Props {
   title: string;
@@ -15,6 +16,10 @@ interface Props {
   image?: string;
   canonical?: string;
   jsonLd?: Record<string, unknown>;
+  /** Phones give the 3D stage the top half of the screen, or less where every scene is low and wide. */
+  stage?: "low";
+  /** The page has a [data-story], told on the spot where there is room. */
+  story?: boolean;
 }
 
 const {
@@ -23,6 +28,8 @@ const {
   image = "/og-image.png",
   canonical,
   jsonLd,
+  stage,
+  story,
 } = Astro.props;
 
 const fullTitle = title.includes(siteConfig.name)
@@ -36,7 +43,7 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN as
 ---
 
 <!doctype html>
-<html lang="en" data-email={siteConfig.email}>
+<html lang="en" data-email={siteConfig.email} data-stage-size={stage}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -44,10 +51,9 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN as
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0a0a0c" media="(prefers-color-scheme: dark)" />
-    <link rel="preload" href={interWoff2} as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href={groteskWoff2} as="font" type="font/woff2" crossorigin />
+    <meta name="theme-color" content="#e7ebe9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1c1e" media="(prefers-color-scheme: dark)" />
+    <link rel="preload" href={archivoWoff2} as="font" type="font/woff2" crossorigin />
     <link rel="canonical" href={ogUrl} />
     <meta name="generator" content={Astro.generator} />
     <title>{fullTitle}</title>
@@ -69,6 +75,30 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN as
       />
     )}
     <ClientRouter />
+    <script is:inline define:vars={{ ROOMY, story: !!story }}>
+      // Decide before first paint whether this browser gets the 3D stage, and
+      // how a story is told, so the layout never shifts later.
+      // scripts/stage/director.ts takes over.
+      (() => {
+        const stage = () => {
+          const root = document.documentElement;
+          if (root.dataset.stage) return;
+          const lite = navigator.connection && navigator.connection.saveData;
+          root.dataset.stage = "WebGL2RenderingContext" in window && !lite ? "wait" : "off";
+          root.toggleAttribute("data-told", story && root.dataset.stage === "wait" && matchMedia(ROOMY).matches);
+        };
+        stage();
+        // The story's words wait for director.ts to call them. If it never comes, they stop waiting.
+        addEventListener("load", () => setTimeout(() => {
+          const root = document.documentElement;
+          if (!root.dataset.beats) root.removeAttribute("data-told");
+        }, 3000));
+        let was = "";
+        document.addEventListener("astro:before-swap", () => (was = document.documentElement.dataset.stage));
+        document.addEventListener("astro:after-swap", () => (document.documentElement.dataset.stage = was));
+      })();
+    </script>
+    <noscript><style is:inline>.beat { min-height: 0 !important; padding-block: 3rem !important; } .stage-toggle { display: none !important; }</style></noscript>
     <script is:inline>
       // Theme bootstrap — runs before paint to avoid flash. Stored choice
       // wins; otherwise follow the system preference. Re-applied after every
@@ -108,15 +138,17 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN as
       Skip to content
     </a>
     <Nav />
+    <div id="stage" aria-hidden="true" transition:persist="stage" transition:animate="none"><canvas></canvas></div>
+    <script is:inline type="application/json" id="stage-data" set:html={JSON.stringify(stageData)} />
     <main id="main-content" class="flex-1 w-full" tabindex="-1">
       <slot />
     </main>
-    <Footer />
+    <Footer built={story} />
     <CommandPalette />
     <Toast />
     <script>
       import "../scripts/motion";
-      import "../scripts/reveal";
+      import "../scripts/stage/director";
       import "../scripts/copy";
       import "../scripts/tabs";
     </script>

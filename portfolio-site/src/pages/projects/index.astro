@@ -1,21 +1,13 @@
 ---
 import { getCollection } from "astro:content";
-import type { ImageMetadata } from "astro";
-import { Image } from "astro:assets";
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import PageHeader from "../../components/shared/PageHeader.astro";
 import SectionHeader from "../../components/shared/SectionHeader.astro";
-import { projectMetrics } from "../../data/measured";
 import { capabilityMatrix, matrixProjects } from "../../data/capability-matrix";
+import { keys, projectScene, stageData } from "../../data/stage";
 
 const projects = (await getCollection("projects")).sort((a, b) => a.data.order - b.data.order);
 const bySlug = new Map(projects.map((p) => [p.slug, p]));
-const assets = import.meta.glob<{ default: ImageMetadata }>("/src/assets/projects/*.{png,svg}", { eager: true });
-const preview = (file?: string) => (file ? assets[`/src/assets/projects/${file}`]?.default : undefined);
-const previewAlt: Record<string, string> = {
-  "fraud-signals": "Streamlit fraud dashboard: KPI tiles, events over time, anomalies by kind",
-  "telecom-lakehouse": "Terminal capture of make demo: Bronze, Silver and Gold row counts",
-  "ai-sql-optimizer": "Terminal capture of the analyzer's colour-coded findings table",
-};
 const statusLabel: Record<string, string> = {
   measured: "Measured",
   implemented: "Implemented",
@@ -28,75 +20,42 @@ const short: Record<string, string> = {
   "telecom-lakehouse": "Telecom Lakehouse",
   "ai-sql-optimizer": "SQL Optimizer",
 };
+const sceneOf = (slug: string) => projectScene[slug as keyof typeof projectScene];
 ---
 
 <BaseLayout
   title="Projects"
-  description="Three end-to-end data engineering projects — streaming fraud detection, a medallion lakehouse, and LLM-assisted SQL review — with an honest capability matrix and measured results."
+  description="Three data engineering projects you can open and run: one catches fraud, one turns raw call records into revenue reports, one reviews database queries."
 >
-  <section class="relative overflow-hidden border-b border-border">
-    <div class="absolute inset-0 grid-bg pointer-events-none" aria-hidden="true"></div>
-    <div class="container-page relative py-16 md:py-20">
-      <p class="kicker">Projects</p>
-      <h1 class="display-2 mt-4 max-w-[20ch]">Three systems, measured end to end.</h1>
-      <p class="lede mt-5">
-        Each repo runs locally on synthetic data, ships CI, and publishes what it
-        measured — and what it hasn't. The matrix below says exactly which parts
-        are measured, built, stubbed, or waiting on infrastructure.
-      </p>
-    </div>
-  </section>
+  <PageHeader
+    title="Three projects you can open."
+    scene="tests"
+    note={`Each bar is one automatic check that a project passes: ${stageData.tests.join(", ")}.`}
+  >
+    <p class="mt-5 max-w-[46ch] leading-relaxed text-muted">
+      My work at AT&amp;T is private, so I built these to show how I do it.
+      They run on invented data. The table further down is for engineers: it
+      says what I measured, what works and what's still missing.
+    </p>
+    <ul class="project-list mt-9">
+      {projects.map((p) => (
+        <li>
+          <a href={`/projects/${p.slug}`} data-cue={sceneOf(p.slug)} data-cue-key={keys[sceneOf(p.slug)]}>
+            <span class="text-step-1 font-medium leading-snug" transition:name={`project-title-${p.slug}`}>{p.data.title}</span>
+            <span class="mt-1 block text-sm leading-relaxed text-muted">{p.data.plain}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </PageHeader>
 
-  <section class="container-page py-16 md:py-20" aria-labelledby="cards-title">
-    <h2 id="cards-title" class="sr-only">Project case studies</h2>
-    <div class="grid gap-5 lg:grid-cols-3">
-      {projects.map((p, i) => {
-        const img = preview(p.data.screenshot);
-        const m = projectMetrics(p.slug)[0];
-        return (
-          <article class="card card-interactive group flex flex-col overflow-hidden">
-            <div class="aspect-[16/10] overflow-hidden border-b border-border bg-surface-2">
-              {img && (
-                <Image
-                  src={img}
-                  alt={previewAlt[p.slug] ?? p.data.title}
-                  widths={[480, 800]}
-                  sizes="(min-width: 1024px) 380px, 100vw"
-                  class:list={["h-full w-full transition-transform duration-500 group-hover:scale-[1.02]", p.data.screenshot?.endsWith(".svg") ? "object-contain p-4" : "object-cover object-top"]}
-                />
-              )}
-            </div>
-            <div class="flex flex-1 flex-col p-5">
-              <p class="font-mono text-[11px] text-muted">{String(i + 1).padStart(2, "0")} · {p.data.stack.slice(0, 3).join(" · ")}</p>
-              <h3 class="mt-2 text-xl font-semibold tracking-tight">
-                <a href={`/projects/${p.slug}`} class="rounded-sm after:absolute after:inset-0 hover:text-accent-fg" transition:name={`project-title-${p.slug}`}>
-                  {p.data.title}
-                </a>
-              </h3>
-              <p class="mt-2 flex-1 text-sm leading-relaxed text-muted">{p.data.problem}</p>
-              {m && (
-                <p class="mt-4 flex items-baseline gap-2 border-t border-border pt-4">
-                  <span class="font-mono text-lg font-semibold">{m.value}</span>
-                  <span class="text-xs text-muted">{m.label}</span>
-                </p>
-              )}
-              <p class="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-accent-fg">
-                Read the case study <span aria-hidden="true" class="transition-transform group-hover:translate-x-0.5">→</span>
-              </p>
-            </div>
-          </article>
-        );
-      })}
-    </div>
-  </section>
-
-  <section id="matrix" class="container-page scroll-mt-20 pb-8" aria-labelledby="matrix-title">
+  <div class="sheet border-t border-border pt-16 md:pt-24">
+  <section id="matrix" class="container-page scroll-mt-20 pb-20 md:pb-28" aria-labelledby="matrix-title">
     <SectionHeader
-      eyebrow="Capability matrix"
       title="What each project actually covers"
       description="The same engineering concerns down the side and an honest status per project. A dash means the concern is out of scope for that project."
     />
-    <p class="mb-2 font-mono text-[11px] text-muted md:hidden" aria-hidden="true">Swipe the table sideways for all three projects →</p>
+    <p class="mb-2 text-[13px] text-muted md:hidden" aria-hidden="true">Swipe the table sideways for all three projects.</p>
     <div class="card overflow-x-auto" tabindex="0" role="region" aria-label="Capability matrix (scrollable)">
       <table class="matrix w-full min-w-[720px] text-left text-sm">
         <caption class="sr-only">Capability status by project</caption>
@@ -139,15 +98,45 @@ const short: Record<string, string> = {
       <div class="flex items-center gap-2"><dt><span class="status-chip" data-status="stub">Stub</span></dt><dd>scaffolded, not functional end to end</dd></div>
     </dl>
   </section>
+  </div>
 </BaseLayout>
 
 <style>
+  .project-list {
+    border-top: 1px solid rgb(var(--color-border-strong));
+  }
+  .project-list a {
+    display: block;
+    position: relative;
+    padding: 1rem 0;
+    border-bottom: 1px solid rgb(var(--color-border-strong));
+  }
+  /* A bar slides in to mark the project the scene is showing. */
+  .project-list a::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    width: 100%;
+    height: 3px;
+    background: var(--bar-ink);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--dur-3) var(--ease-out);
+  }
+  .project-list a:hover::before,
+  .project-list a:focus-visible::before {
+    transform: scaleX(1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .project-list a::before { transition: none; }
+  }
   .matrix th,
   .matrix td {
     @apply border-b border-border px-4 py-3 align-top;
   }
   .matrix thead th {
-    @apply bg-surface-2 py-3 font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-muted;
+    @apply bg-surface-2 py-3 text-[13px] font-medium text-muted;
   }
   .matrix tbody tr:last-child th,
   .matrix tbody tr:last-child td {

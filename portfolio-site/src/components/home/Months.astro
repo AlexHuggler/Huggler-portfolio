@@ -1,0 +1,98 @@
+---
+/**
+ * Time at AT&T as a row of bars, one for every month, with a gap where the job
+ * changed. They stand up in order the first time they come into view, the way
+ * bars do in the scenes above; without motion they simply stand.
+ */
+interface Props {
+  spells: { label: string; months: number }[];
+}
+const { spells } = Astro.props;
+const total = spells.reduce((n, s) => n + s.months, 0);
+const before = (k: number) => spells.slice(0, k).reduce((n, s) => n + s.months, 0);
+const said = spells.map((s) => `${s.months} in ${s.label.toLowerCase()}`).join(", then ");
+---
+
+<figure class="months" data-months>
+  <div class="spells" style={`--split: ${spells.map((s) => `${s.months}fr`).join(" ")}`}>
+    {spells.map((s, k) => (
+      <div style={`--n: ${s.months}`}>
+        <div class="bars" aria-hidden="true">
+          {Array.from({ length: s.months }, (_, i) => <i style={`--i: ${before(k) + i}`} />)}
+        </div>
+        <p class="spell"><span class="font-semibold">{s.label}</span> <span class="text-muted">{s.months} months</span></p>
+      </div>
+    ))}
+  </div>
+  <figcaption class="key"><span>{total} bars, one for every month so far<span class="sr-only">: {said}</span>.</span></figcaption>
+</figure>
+
+<style>
+  .months {
+    margin-bottom: 3.5rem;
+    overflow: clip; /* lying down, the outermost bars reach past the edge */
+  }
+  .spells {
+    display: grid;
+    grid-template-columns: var(--split);
+    gap: clamp(0.75rem, 3vw, 2.5rem);
+  }
+  .bars {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    height: clamp(1.75rem, 3.2vw, 2.75rem);
+    perspective: 40rem;
+    perspective-origin: 50% -60%;
+  }
+  .bars i {
+    margin-inline: 13%; /* of its column */
+    border-radius: 1px;
+    background: var(--bar-ink);
+    transform-origin: 50% 100%;
+  }
+  .spell {
+    margin-top: 0.75rem;
+  }
+  .spell span {
+    white-space: nowrap;
+  }
+  .key {
+    margin-top: 1rem;
+  }
+  .months[data-waiting] .bars i {
+    transform: rotateX(-88deg);
+  }
+  .months[data-standing] .bars i {
+    transition: transform 420ms cubic-bezier(0.3, 1.45, 0.5, 1) calc(var(--i) * 14ms);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .months.months .bars i {
+      transform: none;
+      transition: none;
+    }
+  }
+  @media print {
+    .months.months .bars i {
+      transform: none;
+    }
+  }
+</style>
+
+<script>
+  document.addEventListener("astro:page-load", () => {
+    const row = document.querySelector<HTMLElement>("[data-months]");
+    // Already in view, or no motion wanted: leave them standing.
+    if (!row || row.getBoundingClientRect().top < innerHeight || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    row.dataset.waiting = "";
+    const seen = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        seen.disconnect();
+        row.dataset.standing = "";
+        delete row.dataset.waiting;
+      },
+      { rootMargin: "0px 0px -18% 0px" },
+    );
+    seen.observe(row);
+  });
+</script>

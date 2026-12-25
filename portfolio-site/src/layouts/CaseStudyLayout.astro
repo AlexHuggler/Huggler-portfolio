@@ -2,19 +2,21 @@
 /**
  * CaseStudyLayout — shared chrome for the three project pages.
  *
- * Hero (breadcrumb, title that morphs from the project card, tagline, CTAs,
- * optional hero visual) → "At a glance" (problem, approach, run command,
- * docs, capability status) → measured metrics → a two-column body with a
+ * Header (the project's 3D scene, a title that travels from the link that
+ * opened it, description, links) → "At a glance" (problem, approach, run
+ * command, docs, capability status) → measured metrics → a two-column body with a
  * sticky, scroll-spied table of contents beside the page's own sections, the
  * architecture lanes, the MDX engineering narrative, and the stack → pager.
  */
 import BaseLayout from "./BaseLayout.astro";
+import PageHeader from "../components/shared/PageHeader.astro";
 import GitHubBadge from "../components/shared/GitHubBadge.astro";
 import MetricTile from "../components/ui/MetricTile.astro";
 import ArchitectureDiagram from "../components/diagrams/ArchitectureDiagram.astro";
 import { getCollection, render } from "astro:content";
 import type { MarkdownHeading } from "astro";
 import { measured, projectMetrics, measuredLabel } from "../data/measured";
+import { projectScene } from "../data/stage";
 
 interface HeroLink {
   href: string;
@@ -22,8 +24,7 @@ interface HeroLink {
 }
 
 interface Props {
-  slug: string;
-  eyebrow: string;
+  slug: keyof typeof projectScene;
   heroDescription: string;
   heroLinks?: HeroLink[];
   stack: { label: string; rationale: string }[];
@@ -37,7 +38,7 @@ interface TocItem {
   children?: MarkdownHeading[];
 }
 
-const { slug, eyebrow, heroDescription, heroLinks = [], stack, sections = [] } = Astro.props;
+const { slug, heroDescription, heroLinks = [], stack, sections = [] } = Astro.props;
 
 const all = (await getCollection("projects")).sort((a, b) => a.data.order - b.data.order);
 const index = all.findIndex((p) => p.slug === slug);
@@ -73,34 +74,24 @@ const toc: TocItem[] = [
 <BaseLayout title={d.title} description={d.tagline}>
   <div class="reading-progress" aria-hidden="true"><span data-reading-progress></span></div>
   <article>
-    <!-- Hero -->
-    <section class="relative overflow-hidden border-b border-border">
-      <div class="absolute inset-0 grid-bg pointer-events-none" aria-hidden="true"></div>
-      <div class="container-page relative pb-12 pt-10 md:pb-14 md:pt-14">
-        <nav aria-label="Breadcrumb" class="font-mono text-xs text-muted">
-          <ol class="flex items-center gap-2">
-            <li><a href="/projects" class="rounded-sm hover:text-fg">Projects</a></li>
-            <li aria-hidden="true">/</li>
-            <li><span aria-current="page" class="text-fg/80">{d.title}</span></li>
-          </ol>
-        </nav>
-        <p class="kicker mt-8">{eyebrow}</p>
-        <h1 class="display-2 mt-3 max-w-[22ch]" transition:name={`project-title-${slug}`}>{d.title}</h1>
-        <p class="lede mt-5">{heroDescription}</p>
-        <div class="mt-7 flex flex-wrap items-center gap-3">
-          <GitHubBadge href={d.repoUrl} />
-          {heroLinks.map((link) => (
-            <a class="btn" href={link.href}>{link.label}</a>
-          ))}
-        </div>
-        <slot name="hero-visual" />
+    <PageHeader title={d.title} scene={projectScene[slug]} morph={`project-title-${slug}`} measure={15}>
+      <nav slot="above" aria-label="Breadcrumb" class="mb-6 text-sm">
+        <a href="/projects" class="link">All projects</a>
+      </nav>
+      <p class="mt-5 leading-relaxed text-muted">{heroDescription}</p>
+      <div class="mt-8 flex flex-wrap items-center gap-3">
+        <GitHubBadge href={d.repoUrl} />
+        {heroLinks.map((link) => (
+          <a class="btn" href={link.href}>{link.label}</a>
+        ))}
       </div>
-    </section>
+    </PageHeader>
 
+    <div class="sheet border-t border-border">
     <!-- At a glance -->
     <section id="glance" class="container-page scroll-mt-24 py-12 md:py-14" aria-labelledby="glance-title">
       <h2 id="glance-title" class="sr-only">At a glance</h2>
-      <div class="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
+      <div class="grid items-start gap-5 lg:grid-cols-[1.1fr_1fr]">
         <div class="card card-pad">
           <p class="kicker">At a glance</p>
           <dl class="spec mt-4">
@@ -120,7 +111,7 @@ const toc: TocItem[] = [
             {tests && (
               <>
                 <dt>Tests</dt>
-                <dd class="font-mono text-[13px]">
+                <dd>
                   {tests.passed} passing{tests.skipped ? `, ${tests.skipped} skipped` : ""} · CI on every push
                 </dd>
               </>
@@ -137,15 +128,15 @@ const toc: TocItem[] = [
         </div>
         <div class="card card-pad">
           <div class="flex items-center justify-between gap-3">
-            <p class="kicker">What exists — honestly</p>
-            <a href="/evidence#limitations" class="font-mono text-[11px] text-muted hover:text-fg">Status key →</a>
+            <p class="kicker">What exists, and in what state</p>
+            <a href="/evidence#limitations" class="text-[13px] text-muted hover:text-fg">Status key</a>
           </div>
           <ul class="mt-4 divide-y divide-border">
             {d.capabilities.map((c) => (
               <li class="flex items-start justify-between gap-4 py-2.5">
                 <div class="min-w-0">
                   <p class="text-sm leading-snug">{c.name}</p>
-                  {c.note && <p class="mt-0.5 font-mono text-[11px] leading-relaxed text-muted">{c.note}</p>}
+                  {c.note && <p class="mt-0.5 text-[13px] leading-relaxed text-muted">{c.note}</p>}
                 </div>
                 <span class="status-chip shrink-0" data-status={c.status}>{statusLabel[c.status]}</span>
               </li>
@@ -159,12 +150,13 @@ const toc: TocItem[] = [
           <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {metrics.map((m) => <MetricTile metric={m} />)}
           </div>
-          <p class="mt-3 font-mono text-[11px] text-muted">
+          <p class="mt-3 text-[13px] text-muted">
             Re-measured {measuredLabel()} from the project's own make targets on synthetic data (seed 42) —
             <a href="/evidence" class="link">full ledger and transcripts</a>.
           </p>
         </div>
       )}
+      <slot name="hero-visual" />
     </section>
 
     <div class="container-page grid gap-10 border-t border-border lg:grid-cols-[200px_minmax(0,1fr)] xl:gap-14">
@@ -187,8 +179,8 @@ const toc: TocItem[] = [
             ))}
           </ol>
           <div class="mt-6 space-y-2 border-t border-border pt-5">
-            <a href={d.repoUrl} target="_blank" rel="noopener noreferrer" class="block font-mono text-[11px] text-muted hover:text-fg">Source on GitHub ↗<span class="sr-only"> (opens in new tab)</span></a>
-            <button type="button" data-cmdk-open class="block font-mono text-[11px] text-muted hover:text-fg">Search ⌘K</button>
+            <a href={d.repoUrl} target="_blank" rel="noopener noreferrer" class="block text-[13px] text-muted hover:text-fg">Source on GitHub<span class="sr-only"> (opens in new tab)</span></a>
+            <button type="button" data-cmdk-open class="block text-[13px] text-muted hover:text-fg">Search ⌘K</button>
           </div>
         </nav>
       </aside>
@@ -197,8 +189,7 @@ const toc: TocItem[] = [
         <slot />
 
         <section id="architecture" class="cs-section" aria-labelledby="architecture-title">
-          <p class="kicker">Architecture</p>
-          <h2 id="architecture-title" class="heading-1 mt-3">What runs where</h2>
+          <h2 id="architecture-title" class="heading-1">What runs where</h2>
           <p class="mt-3 max-w-[68ch] leading-relaxed text-muted">
             Each lane is a path through the system, colour-coded by status. Every node
             names the file that implements it — click through to the source.
@@ -209,11 +200,10 @@ const toc: TocItem[] = [
         </section>
 
         <section id="narrative" class="cs-section" aria-labelledby="narrative-title">
-          <p class="kicker">Engineering narrative</p>
-          <h2 id="narrative-title" class="heading-1 mt-3">Problem, judgment calls, and results</h2>
+          <h2 id="narrative-title" class="heading-1">Problem, judgment calls, and results</h2>
           <div
             class="prose mt-8 max-w-none text-fg
-              prose-headings:font-display prose-headings:font-semibold prose-headings:tracking-tight
+              prose-headings:font-semibold prose-headings:tracking-tight
               prose-h2:mt-12 prose-h2:scroll-mt-24 prose-h2:text-[1.375rem]
               prose-p:leading-[1.75] prose-li:leading-[1.7]
               prose-a:text-accent-fg prose-code:font-mono prose-code:text-[0.85em]"
@@ -225,12 +215,11 @@ const toc: TocItem[] = [
         </section>
 
         <section id="stack" class="cs-section" aria-labelledby="stack-title">
-          <p class="kicker">Stack</p>
-          <h2 id="stack-title" class="heading-1 mt-3">What it uses, and why</h2>
+          <h2 id="stack-title" class="heading-1">What it uses, and why</h2>
           <dl class="mt-8 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
             {stack.map((s) => (
               <div class="bg-surface p-4">
-                <dt class="font-mono text-[13px] font-semibold">{s.label}</dt>
+                <dt class="font-semibold">{s.label}</dt>
                 <dd class="mt-1 text-sm leading-relaxed text-muted">{s.rationale}</dd>
               </div>
             ))}
@@ -239,17 +228,18 @@ const toc: TocItem[] = [
 
         <nav class="cs-section grid gap-4 md:grid-cols-2" aria-label="More projects">
           <a href={`/projects/${prev.slug}`} class="card card-interactive group p-5">
-            <p class="font-mono text-[11px] text-muted"><span aria-hidden="true">←</span> Previous</p>
+            <p class="text-[13px] text-muted">Previous</p>
             <p class="mt-2 font-semibold tracking-tight group-hover:text-accent-fg">{prev.data.title}</p>
             <p class="mt-1 line-clamp-2 text-sm text-muted">{prev.data.problem}</p>
           </a>
           <a href={`/projects/${next.slug}`} class="card card-interactive group p-5 text-right">
-            <p class="font-mono text-[11px] text-muted">Next <span aria-hidden="true">→</span></p>
+            <p class="text-[13px] text-muted">Next</p>
             <p class="mt-2 font-semibold tracking-tight group-hover:text-accent-fg">{next.data.title}</p>
             <p class="mt-1 line-clamp-2 text-sm text-muted">{next.data.problem}</p>
           </a>
         </nav>
       </div>
+    </div>
     </div>
   </article>
 </BaseLayout>
@@ -276,7 +266,7 @@ const toc: TocItem[] = [
     @apply border-accent font-medium text-fg;
   }
   .reading-progress {
-    @apply pointer-events-none fixed inset-x-0 top-16 z-30 h-0.5;
+    @apply pointer-events-none fixed inset-x-0 top-16 z-30 h-[3px];
   }
   .reading-progress > span {
     @apply block h-full origin-left bg-accent;

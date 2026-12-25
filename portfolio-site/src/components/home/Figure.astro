@@ -1,0 +1,22 @@
+---
+/**
+ * A number as plain type, cut from the same outline as the one built of bars
+ * (scripts/stage/numerals.ts) and standing in the same place. It is there from
+ * the first paint, turns into the 3D one when that is ready, and stays for
+ * anyone it never loads for. Decoration: the heading carries the number too.
+ */
+import { drawn } from "../../scripts/stage/numerals";
+
+interface Props {
+  text: string;
+  /** Characters that aren't filled in yet. */
+  open?: string;
+}
+const { text, open = "" } = Astro.props;
+const { paths, width, height, drop } = drawn(text);
+---
+
+<svg class="figure" viewBox={`0 ${-height} ${width} ${height + drop}`} preserveAspectRatio="xMinYMax meet" aria-hidden="true" data-figure>
+  <rect y={-height} width={width} height={height} fill="none"></rect>
+  {paths.map((d, i) => <path d={d} class={open.includes(text[i]) ? "figure-open" : undefined} />)}
+</svg>

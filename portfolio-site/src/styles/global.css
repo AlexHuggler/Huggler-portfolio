@@ -1,8 +1,8 @@
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/archivo/standard.css";
 @import "@fontsource-variable/jetbrains-mono";
 
 @import "./demos.css";
+@import "./stage.css";
 
 @tailwind base;
 @tailwind components;
@@ -17,43 +17,39 @@
    * properties at runtime — change them here, everything follows.
    * Every text-bearing token below holds WCAG AA (4.5:1) on bg, surface and
    * surface-2 in its mode. Chart series are CVD-validated; keep their order.
+   * The palette is ink on brushed silver, or silver on deep petrol, with
+   * verdigris (the patina on bronze) for links and controls.
    */
   :root {
     color-scheme: light;
-    --color-bg: 250 250 250; /* #fafafa */
-    --color-surface: 255 255 255; /* #ffffff */
-    --color-surface-2: 244 244 245; /* #f4f4f5 */
-    --color-border: 228 228 231; /* #e4e4e7 */
-    --color-border-strong: 212 212 216; /* #d4d4d8 */
-    --color-fg: 17 17 19; /* #111113 */
-    --color-muted: 82 82 91; /* #52525b */
-    --color-accent: 37 99 235; /* #2563eb — fills, buttons */
-    --color-accent-fg: 29 78 216; /* #1d4ed8 — text/links */
-    --color-accent-2: 8 145 178; /* #0891b2 — signature cyan (fills) */
-    --color-accent-2-fg: 21 94 117; /* #155e75 — cyan as text; holds 4.5:1 on tinted insets */
-    --color-success: 4 120 87; /* #047857 */
-    --color-warn: 180 83 9; /* #b45309 */
-    --color-warn-fg: 146 64 14; /* #92400e — amber as small text on tints */
-    --color-danger: 185 28 28; /* #b91c1c */
-    --color-accent-solid: 37 99 235; /* #2563eb — fills that carry white text */
-    --color-shadow: 15 23 42;
+    --color-bg: 231 235 233; /* #e7ebe9 brushed silver */
+    --color-surface: 244 246 245; /* #f4f6f5 */
+    --color-surface-2: 221 227 225; /* #dde3e1 */
+    --color-border: 201 209 206; /* #c9d1ce */
+    --color-border-strong: 169 181 177; /* #a9b5b1 */
+    --color-fg: 14 28 29; /* #0e1c1d */
+    --color-muted: 67 82 79; /* #43524f */
+    --color-accent: 15 118 106; /* #0f766a verdigris: fills, markers */
+    --color-accent-fg: 10 93 84; /* #0a5d54 verdigris as text and links */
+    --color-accent-2: 168 112 42; /* #a8702a bronze: second marker colour */
+    --color-accent-2-fg: 118 70 15; /* #76460f bronze as text */
+    --color-success: 10 97 67; /* #0a6143 */
+    --color-warn: 168 90 6; /* #a85a06 */
+    --color-warn-fg: 127 67 6; /* #7f4306 amber as small text on tints */
+    --color-danger: 160 28 28; /* #a01c1c */
+    --color-accent-solid: 15 118 106; /* #0f766a fills that carry white text */
+    --color-shadow: 14 28 29;
 
-    /* Medallion tiers */
-    --tier-bronze: 156 74 26; /* #9c4a1a */
-    --tier-silver: 91 103 120; /* #5b6778 */
-    --tier-gold: 133 100 4; /* #856404 */
+    /* Medallion tiers, as text and marks */
+    --tier-bronze: 143 74 31; /* #8f4a1f */
+    --tier-silver: 75 91 99; /* #4b5b63 */
+    --tier-gold: 115 86 5; /* #735605 */
 
-    --gradient-accent: linear-gradient(
-      135deg,
-      rgb(var(--color-accent)),
-      rgb(var(--color-accent-2))
-    );
-
-    /* Elevation. Light mode leans on soft shadow; dark mode on a top highlight. */
-    --shadow-1: 0 1px 2px rgb(var(--color-shadow) / 0.05), 0 1px 1px rgb(var(--color-shadow) / 0.03);
-    --shadow-2: 0 6px 16px -6px rgb(var(--color-shadow) / 0.12), 0 2px 4px -2px rgb(var(--color-shadow) / 0.06);
-    --shadow-3: 0 24px 48px -16px rgb(var(--color-shadow) / 0.22), 0 8px 16px -8px rgb(var(--color-shadow) / 0.1);
-    --highlight: inset 0 1px 0 rgb(255 255 255 / 0.7);
+    /* Elevation is reserved for things that float: dialogs, menus, toasts. */
+    --shadow-1: 0 0 0 transparent;
+    --shadow-2: 0 10px 24px -14px rgb(var(--color-shadow) / 0.35);
+    --shadow-3: 0 30px 60px -24px rgb(var(--color-shadow) / 0.45);
+    --highlight: 0 0 0 transparent;
 
     /* Motion */
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -61,81 +57,115 @@
     --dur-2: 200ms;
     --dur-3: 360ms;
 
-    /* Fluid type scale (≈ 1.25 ratio at desktop, tighter on mobile) */
-    --step--1: clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem);
+    /* Type. One family, two widths: headings are set wide, like a stamp in
+       metal; everything you read is set at normal width. */
+    --wide: 116%;
+    --step--1: clamp(0.875rem, 0.86rem + 0.06vw, 0.9375rem);
     --step-0: clamp(1rem, 0.97rem + 0.15vw, 1.0625rem);
     --step-1: clamp(1.125rem, 1.07rem + 0.3vw, 1.3125rem);
-    --step-2: clamp(1.375rem, 1.26rem + 0.55vw, 1.75rem);
-    --step-3: clamp(1.75rem, 1.52rem + 1.1vw, 2.5rem);
-    --step-4: clamp(2.125rem, 1.75rem + 1.9vw, 3.375rem);
-    --step-5: clamp(2.5rem, 1.95rem + 2.8vw, 4.25rem);
+    --step-2: clamp(1.3125rem, 1.22rem + 0.45vw, 1.625rem);
+    --step-3: clamp(1.75rem, 1.5rem + 1.15vw, 2.625rem);
+    --step-4: clamp(2.125rem, 1.7rem + 1.9vw, 3.5rem);
+    --step-5: clamp(2.375rem, 1.55rem + 3.35vw, 4.75rem);
 
-    /* Categorical chart series — validated (dataviz six checks) on #ffffff */
-    --viz-series-1: #2563eb;
+    /* The 3D stage (scripts/stage), read at runtime. Bars are drawn in the ink
+       the words are printed in, among plain plates. The metals are for the one
+       scene about layers called Bronze, Silver and Gold. Then the studio lights. */
+    --bar-ink: #173235;
+    --bar-plain: #dce1e2;
+    --metal-bronze: #a07a5f;
+    --metal-silver: #dce1e2;
+    --metal-gold: #dcc088;
+    --light-sky: #ffffff;
+    --light-ground: #46534f;
+    --light-horizon: #ffffff;
+    --light-key: #fffaf0;
+    --light-strip: #ffffff;
+    --light-rim: #d2f0ea;
+    --light-fill: #fffaf2;
+    --light-shadow: #1d2b2c;
+    /* sky ground horizon key strip rim fill shadow */
+    --light-levels: 0.85 0.5 0.35 2 1.5 0.9 0.75 0.5;
+
+    /* Categorical chart series, validated (dataviz six checks) on --color-surface */
+    --viz-series-1: #008871;
     --viz-series-2: #b45309;
-    --viz-series-3: #7c3aed;
-    --viz-series-4: #059669;
-    --viz-series-5: #dc2626;
-    --viz-series-6: #0891b2;
+    --viz-series-3: #6a5acd;
+    --viz-series-4: #c0326b;
+    --viz-series-5: #1f78b4;
+    --viz-series-6: #8a6d00;
 
-    /* Syntax highlighting (Shiki css-variables theme) — AA on surface-2 */
+    /* Syntax highlighting (Shiki css-variables theme), AA on surface-2 */
     --shiki-foreground: rgb(var(--color-fg));
     --shiki-background: transparent;
-    --shiki-token-keyword: #7c3aed;
-    --shiki-token-string: #047857;
-    --shiki-token-string-expression: #047857;
-    --shiki-token-comment: #6b6b74;
-    --shiki-token-constant: #b45309;
-    --shiki-token-function: #1d4ed8;
+    --shiki-token-keyword: #6d28b8;
+    --shiki-token-string: #0a6143;
+    --shiki-token-string-expression: #0a6143;
+    --shiki-token-comment: #56655f;
+    --shiki-token-constant: #8a4a06;
+    --shiki-token-function: #0a5d54;
     --shiki-token-parameter: rgb(var(--color-fg));
-    --shiki-token-punctuation: #52525b;
-    --shiki-token-link: #1d4ed8;
+    --shiki-token-punctuation: #43524f;
+    --shiki-token-link: #0a5d54;
   }
   :root.dark {
     color-scheme: dark;
-    --color-bg: 10 10 12; /* #0a0a0c */
-    --color-surface: 17 17 20; /* #111114 */
-    --color-surface-2: 22 22 27; /* #16161b */
-    --color-border: 35 35 41; /* #232329 */
-    --color-border-strong: 46 46 54; /* #2e2e36 */
-    --color-fg: 237 237 240; /* #ededf0 */
-    --color-muted: 161 161 170; /* #a1a1aa */
-    --color-accent: 59 130 246; /* #3b82f6 */
-    --color-accent-fg: 96 165 250; /* #60a5fa */
-    --color-accent-2: 34 211 238; /* #22d3ee */
-    --color-accent-2-fg: 34 211 238; /* #22d3ee */
-    --color-success: 52 211 153; /* #34d399 */
-    --color-warn: 251 191 36; /* #fbbf24 */
-    --color-warn-fg: 251 191 36; /* #fbbf24 */
-    --color-danger: 248 113 113; /* #f87171 */
-    --color-accent-solid: 37 99 235; /* #2563eb — white text holds 5.2:1 */
+    --color-bg: 11 28 30; /* #0b1c1e deep petrol, the shade of old copper */
+    --color-surface: 16 39 42; /* #10272a */
+    --color-surface-2: 22 49 53; /* #163135 */
+    --color-border: 32 64 63; /* #20403f */
+    --color-border-strong: 58 93 92; /* #3a5d5c */
+    --color-fg: 233 239 236; /* #e9efec */
+    --color-muted: 166 184 180; /* #a6b8b4 */
+    --color-accent: 79 184 168; /* #4fb8a8 */
+    --color-accent-fg: 134 220 203; /* #86dccb */
+    --color-accent-2: 224 164 90; /* #e0a45a */
+    --color-accent-2-fg: 240 190 124; /* #f0be7c */
+    --color-success: 95 214 162; /* #5fd6a2 */
+    --color-warn: 243 185 95; /* #f3b95f */
+    --color-warn-fg: 243 185 95; /* #f3b95f */
+    --color-danger: 255 154 141; /* #ff9a8d */
+    --color-accent-solid: 15 118 106; /* #0f766a white text holds 5.5:1 */
     --color-shadow: 0 0 0;
 
-    --tier-bronze: 217 145 92; /* #d9915c */
-    --tier-silver: 163 173 189; /* #a3adbd */
-    --tier-gold: 234 179 8; /* #eab308 */
+    --tier-bronze: 224 160 119; /* #e0a077 */
+    --tier-silver: 185 198 204; /* #b9c6cc */
+    --tier-gold: 240 196 108; /* #f0c46c */
 
-    --shadow-1: 0 1px 2px rgb(var(--color-shadow) / 0.4);
     --shadow-2: 0 10px 24px -10px rgb(var(--color-shadow) / 0.6);
     --shadow-3: 0 30px 60px -20px rgb(var(--color-shadow) / 0.75);
-    --highlight: inset 0 1px 0 rgb(255 255 255 / 0.045);
 
-    /* Categorical chart series — validated (dataviz six checks) on #111114 */
-    --viz-series-1: #3b82f6;
+    --bar-ink: #d4dedd;
+    --bar-plain: #2f4649;
+    --metal-bronze: #a07a5f;
+    --metal-silver: #dde4e5;
+    --metal-gold: #e2c78e;
+    --light-sky: #d6e0e0;
+    --light-ground: #10282a;
+    --light-horizon: #bcd2cf;
+    --light-key: #fff4e2;
+    --light-strip: #ffffff;
+    --light-rim: #b4e8dd;
+    --light-fill: #fff8ee;
+    --light-shadow: #02090a;
+    --light-levels: 0.5 0.7 0.5 2.6 2.2 1 0.95 0.7;
+
+    /* Categorical chart series, validated (dataviz six checks) on --color-surface */
+    --viz-series-1: #08ab93;
     --viz-series-2: #d97706;
-    --viz-series-3: #a855f7;
-    --viz-series-4: #059669;
-    --viz-series-5: #ef4444;
-    --viz-series-6: #0891b2;
+    --viz-series-3: #8f7ff0;
+    --viz-series-4: #e0558c;
+    --viz-series-5: #3f97d4;
+    --viz-series-6: #b08d14;
 
-    --shiki-token-keyword: #c084fc;
-    --shiki-token-string: #34d399;
-    --shiki-token-string-expression: #34d399;
-    --shiki-token-comment: #8b8b96;
-    --shiki-token-constant: #fbbf24;
-    --shiki-token-function: #60a5fa;
-    --shiki-token-punctuation: #a1a1aa;
-    --shiki-token-link: #60a5fa;
+    --shiki-token-keyword: #d3a9ff;
+    --shiki-token-string: #7fe0b4;
+    --shiki-token-string-expression: #7fe0b4;
+    --shiki-token-comment: #93a7a2;
+    --shiki-token-constant: #f3b95f;
+    --shiki-token-function: #86dccb;
+    --shiki-token-punctuation: #a6b8b4;
+    --shiki-token-link: #86dccb;
   }
 
   html {
@@ -143,7 +173,6 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
-    font-feature-settings: "cv11", "ss01";
     scroll-behavior: smooth;
     scroll-padding-top: 5rem;
   }
@@ -157,23 +186,25 @@
     transition: background-color var(--dur-2) ease, color var(--dur-2) ease;
   }
   h1, h2, h3, h4 {
-    font-family: theme("fontFamily.display");
+    font-stretch: var(--wide);
     text-wrap: balance;
     letter-spacing: -0.02em;
+    word-spacing: -0.04em;
   }
   p, li, dd {
     text-wrap: pretty;
   }
   ::selection {
-    background-color: rgb(var(--color-accent) / 0.85);
-    color: white;
+    background-color: rgb(var(--color-fg));
+    color: rgb(var(--color-bg));
   }
   a {
     transition: color var(--dur-2) ease, opacity var(--dur-2) ease;
   }
   :focus-visible {
     outline: 2px solid rgb(var(--color-accent-fg));
-    outline-offset: 2px;
+    outline-offset: 3px;
+    border-radius: 1px;
   }
   code, kbd, samp, pre {
     font-family: theme("fontFamily.mono");
@@ -197,145 +228,109 @@
    * Layout + type primitives
    * ---------------------------------------------------------------- */
   .container-page {
-    @apply mx-auto w-full max-w-page px-5 sm:px-6;
+    @apply mx-auto w-full max-w-page px-5 sm:px-8;
   }
   .kicker {
-    @apply font-mono text-[11px] font-medium uppercase text-muted;
-    letter-spacing: 0.14em;
+    @apply text-sm font-medium text-muted;
   }
-  .kicker-index {
-    @apply font-mono text-[11px] font-medium text-accent-fg;
-    letter-spacing: 0.08em;
+  .display-1,
+  .display-2,
+  .heading-1,
+  .heading-2 {
+    font-stretch: var(--wide);
+    font-weight: 600;
+    word-spacing: -0.04em;
   }
   .display-1 {
-    font-family: theme("fontFamily.display");
     font-size: var(--step-5);
-    line-height: 1.02;
-    letter-spacing: -0.035em;
-    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.04em;
   }
   .display-2 {
-    font-family: theme("fontFamily.display");
     font-size: var(--step-4);
-    line-height: 1.06;
-    letter-spacing: -0.03em;
-    font-weight: 600;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
   }
   .heading-1 {
-    font-family: theme("fontFamily.display");
     font-size: var(--step-3);
-    line-height: 1.12;
-    letter-spacing: -0.025em;
-    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
   }
   .heading-2 {
-    font-family: theme("fontFamily.display");
     font-size: var(--step-2);
     line-height: 1.2;
     letter-spacing: -0.02em;
-    font-weight: 600;
   }
   .lede {
     @apply text-muted;
     font-size: var(--step-1);
-    line-height: 1.6;
-    max-width: 62ch;
+    line-height: 1.55;
+    max-width: 58ch;
   }
   .hairline {
     @apply h-px w-full bg-border;
   }
 
   /* ---------------------------------------------------------------- *
-   * Surfaces
+   * Surfaces. Flat plates with a hairline edge; only things that float
+   * (dialogs, menus) cast a shadow.
    * ---------------------------------------------------------------- */
   .card {
     @apply relative rounded-xl border border-border bg-surface;
-    box-shadow: var(--shadow-1), var(--highlight);
   }
   .card-pad {
-    @apply p-5 md:p-6;
+    @apply p-5 md:p-7;
   }
   .card-inset {
     @apply rounded-lg border border-border bg-surface-2;
   }
   .card-interactive {
     transition:
-      border-color var(--dur-2) var(--ease-out),
-      box-shadow var(--dur-2) var(--ease-out),
-      transform var(--dur-2) var(--ease-out);
+      border-color var(--dur-2) ease,
+      background-color var(--dur-2) ease;
   }
   .card-interactive:hover,
   .card-interactive:focus-within {
-    border-color: rgb(var(--color-accent) / 0.45);
-    box-shadow: var(--shadow-2), var(--highlight), 0 0 0 1px rgb(var(--color-accent) / 0.1);
-  }
-  .card-interactive:hover {
-    transform: translateY(-2px);
-  }
-
-  .grid-bg {
-    background-image:
-      linear-gradient(to right, rgb(var(--color-fg) / 0.035) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(var(--color-fg) / 0.035) 1px, transparent 1px);
-    background-size: 56px 56px;
-    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 25%, transparent 75%);
-  }
-  .grain {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0.035;
-    mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    @apply border-border-strong;
   }
 
   /* ---------------------------------------------------------------- *
    * Controls
    * ---------------------------------------------------------------- */
   .pill {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-0.5 font-mono text-xs;
+    @apply inline-flex items-center gap-1.5 rounded-md bg-surface-2 px-2 py-0.5 text-[13px];
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-fg;
-    box-shadow: var(--shadow-1), var(--highlight);
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-border-strong bg-transparent px-4 py-2 text-sm font-medium text-fg;
     transition:
       border-color var(--dur-2) ease,
       background-color var(--dur-2) ease,
-      box-shadow var(--dur-2) ease,
+      color var(--dur-2) ease,
       transform var(--dur-1) ease;
   }
   .btn:hover {
-    @apply border-border-strong bg-surface-2;
+    @apply border-fg/60 bg-surface-2/60;
   }
   .btn:active {
-    transform: translateY(1px);
+    transform: scale(0.98);
   }
   .btn-primary {
-    @apply border-transparent bg-accent-solid text-white;
-    box-shadow: var(--shadow-2), inset 0 1px 0 rgb(255 255 255 / 0.18);
+    @apply border-fg bg-fg text-bg;
   }
   .btn-primary:hover {
-    @apply border-transparent bg-accent-solid;
-    filter: brightness(1.08);
+    @apply border-accent-solid bg-accent-solid text-white;
   }
   .btn-ghost {
     @apply border-transparent bg-transparent text-muted;
-    box-shadow: none;
   }
   .btn-ghost:hover {
     @apply border-transparent bg-surface-2 text-fg;
   }
   .btn-sm {
-    @apply gap-1.5 rounded-md px-2.5 py-1.5 text-xs;
+    @apply gap-1.5 px-3 py-1.5 text-[13px];
   }
   .btn-lg {
-    @apply px-5 py-2.5 text-[15px];
-  }
-  .btn .btn-arrow {
-    transition: transform var(--dur-2) var(--ease-out);
-  }
-  .btn:hover .btn-arrow {
-    transform: translateX(2px);
+    @apply px-6 py-3 text-base;
   }
   .link {
     @apply text-accent-fg underline decoration-accent/30 underline-offset-[3px];
@@ -345,16 +340,16 @@
     @apply decoration-accent;
   }
   .icon-btn {
-    @apply inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-muted;
-    transition: color var(--dur-2) ease, border-color var(--dur-2) ease, background-color var(--dur-2) ease;
+    @apply inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted;
+    transition: color var(--dur-2) ease, background-color var(--dur-2) ease;
   }
   .icon-btn:hover {
-    @apply border-border-strong text-fg;
+    @apply bg-surface-2 text-fg;
   }
 
   /* Segmented / tab controls */
   .segmented {
-    @apply inline-flex items-center gap-1 rounded-lg border border-border bg-surface-2 p-1;
+    @apply inline-flex flex-wrap items-center gap-1 rounded-lg bg-surface-2 p-1;
   }
   .segmented > [role="tab"],
   .segmented > button {
@@ -367,37 +362,39 @@
   }
   .segmented > [aria-selected="true"],
   .segmented > [aria-pressed="true"] {
-    @apply bg-surface text-fg;
-    box-shadow: var(--shadow-1), var(--highlight);
+    @apply bg-fg text-bg;
+  }
+  .segmented > [aria-selected="true"]:hover,
+  .segmented > [aria-pressed="true"]:hover {
+    @apply text-bg;
   }
 
   .chip-toggle {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 font-mono text-xs text-muted;
+    @apply inline-flex items-center gap-2 rounded-md border border-border bg-transparent px-3 py-1.5 text-sm text-fg;
     transition: color var(--dur-2) ease, border-color var(--dur-2) ease, background-color var(--dur-2) ease;
   }
   .chip-toggle:hover {
-    @apply border-border-strong text-fg;
+    @apply border-fg/60;
   }
   .chip-toggle[aria-pressed="true"] {
-    @apply border-accent/50 bg-accent/10 text-accent-fg;
+    @apply border-fg bg-fg text-bg;
   }
 
   /* ---------------------------------------------------------------- *
    * Status vocabulary — what is measured vs. built vs. planned
    * ---------------------------------------------------------------- */
   .status-chip {
-    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium uppercase;
-    letter-spacing: 0.08em;
+    @apply inline-flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-0.5 text-[13px] font-medium;
     --status: var(--color-muted);
     color: rgb(var(--status));
-    border-color: rgb(var(--status) / 0.35);
-    background: rgb(var(--status) / 0.08);
+    background: rgb(var(--status) / 0.1);
   }
+  /* The marker is a small bar, the same shape the 3D scenes count with. */
   .status-chip::before {
     content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 9999px;
+    width: 11px;
+    height: 4px;
+    border-radius: 1px;
     background: currentColor;
   }
   .status-chip[data-status="measured"] { --status: var(--color-success); }
@@ -406,20 +403,19 @@
   .status-chip[data-status="needs-infra"] { --status: var(--color-accent-2-fg); }
   .status-chip[data-status="planned"] {
     --status: var(--color-muted);
-    border-style: dashed;
     background: transparent;
+    box-shadow: inset 0 0 0 1px rgb(var(--status) / 0.4);
   }
   .status-chip[data-status="planned"]::before {
     background: transparent;
-    border: 1px solid currentColor;
+    box-shadow: inset 0 0 0 1px currentColor;
   }
   .status-chip[data-status="defined"] { --status: var(--color-accent-fg); }
   .status-chip[data-status="count"] { --status: var(--color-muted); }
   .status-chip[data-status="career"] { --status: var(--color-fg); }
 
   .severity {
-    @apply inline-flex items-center rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase;
-    letter-spacing: 0.06em;
+    @apply inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold;
     --sev: var(--color-accent-fg);
     color: rgb(var(--sev));
     background: rgb(var(--sev) / 0.1);
@@ -433,7 +429,7 @@
   .tier-text-gold { color: rgb(var(--tier-gold)); }
 
   /* ---------------------------------------------------------------- *
-   * Spec sheet — mono key/value list with dotted leaders
+   * Spec sheet: a plain key/value list
    * ---------------------------------------------------------------- */
   .spec {
     @apply grid gap-y-2 text-sm;
@@ -441,8 +437,7 @@
     column-gap: 0.75rem;
   }
   .spec dt {
-    @apply font-mono text-[11px] uppercase text-muted;
-    letter-spacing: 0.08em;
+    @apply text-sm text-muted;
     line-height: 1.6rem;
   }
   .spec dd {
@@ -481,58 +476,23 @@
   .diff-line[data-op="add"]::before { content: "+"; color: rgb(var(--color-success)); }
   .diff-line[data-op="del"]::before { content: "−"; color: rgb(var(--color-danger)); }
 
-  /* ---------------------------------------------------------------- *
-   * Hero accents
-   * ---------------------------------------------------------------- */
-  .hero-glow {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: radial-gradient(
-      640px circle at var(--mouse-x, 72%) var(--mouse-y, 28%),
-      rgb(var(--color-accent) / 0.1),
-      transparent 42%
-    );
-    transition: opacity 300ms ease;
-  }
   .focus-item {
-    @apply relative pl-5 text-sm leading-relaxed;
+    @apply relative pl-6 text-sm leading-relaxed;
   }
   .focus-item::before {
     content: "";
     position: absolute;
     left: 0;
-    top: 0.62rem;
-    width: 0.6rem;
-    height: 1px;
-    background: rgb(var(--color-accent));
-  }
-
-  /* Gradient text for the signature accent — used sparingly (one per page). */
-  .text-gradient-accent {
-    background: var(--gradient-accent);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
-  /* ---------------------------------------------------------------- *
-   * Scroll reveal — scripts/reveal.ts adds .reveal-pending only to
-   * elements below the fold; opacity+transform only.
-   * ---------------------------------------------------------------- */
-  .reveal {
-    transition: opacity 520ms var(--ease-out), transform 520ms var(--ease-out);
-  }
-  .reveal.reveal-pending {
-    opacity: 0;
-    transform: translateY(14px);
+    top: 0.65em;
+    width: 12px;
+    height: 4px;
+    border-radius: 1px;
+    background: rgb(var(--color-border-strong));
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hero-glow { transition: none; }
     .btn, .card-interactive { transition: none; }
-    .card-interactive:hover { transform: none; }
-    .reveal, .reveal.reveal-pending { opacity: 1; transform: none; transition: none; }
+    .btn:active { transform: none; }
   }
 }
 
@@ -547,11 +507,11 @@
     --color-fg: 0 0 0;
     --color-muted: 60 60 66;
     --color-border: 210 210 214;
-    --color-accent-fg: 29 78 216;
+    --color-accent-fg: 10 93 84;
     color-scheme: light;
   }
   body { font-size: 10.5pt; }
-  .no-print, header[data-site-header], footer[data-site-footer], .skip-link { display: none !important; }
+  .no-print, header[data-site-header], footer[data-site-footer], .skip-link, #stage { display: none !important; }
   .card { box-shadow: none !important; }
   a[href^="http"]:not(.no-print-url)::after {
     content: " (" attr(href) ")";
@@ -559,5 +519,4 @@
     color: rgb(var(--color-muted));
     word-break: break-all;
   }
-  .reveal.reveal-pending { opacity: 1 !important; transform: none !important; }
 }

@@ -22,7 +22,8 @@ export interface PaletteItem {
 }
 
 const pages: PaletteItem[] = [
-  { id: "p-home", title: "Home", subtitle: "Overview, evidence, selected work", href: "/", group: "Pages" },
+  { id: "p-home", title: "Home", subtitle: "Results, experience and projects in plain words", href: "/", group: "Pages" },
+  { id: "p-story", title: "The detailed version", subtitle: "Career, systems, evidence and stack for engineers", href: "/story", group: "Pages", keywords: "story technical full home" },
   { id: "p-projects", title: "Projects", subtitle: "Three end-to-end projects + capability matrix", href: "/projects", group: "Pages", keywords: "work case studies portfolio" },
   { id: "p-fraud", title: "Real-Time Fraud Signals", subtitle: "Kafka → Spark → Delta · detectors vs ground truth", href: "/projects/fraud-signals", group: "Pages", keywords: "streaming kafka spark delta fraud anomaly velocity" },
   { id: "p-telecom", title: "Telecom Billing Lakehouse", subtitle: "Medallion · Airflow · dbt · Great Expectations", href: "/projects/telecom-lakehouse", group: "Pages", keywords: "lakehouse medallion bronze silver gold iceberg airflow dbt terraform cdr" },
@@ -35,9 +36,9 @@ const pages: PaletteItem[] = [
 ];
 
 const sections: PaletteItem[] = [
-  { id: "s-home-evidence", title: "Production impact vs. reproducible demos", subtitle: "Home", href: "/#evidence", group: "Sections" },
-  { id: "s-home-principles", title: "How I work", subtitle: "Home", href: "/#principles", group: "Sections", keywords: "principles contracts tests observability" },
-  { id: "s-home-stack", title: "Stack explorer", subtitle: "Home", href: "/#stack", group: "Sections", keywords: "skills technologies tools" },
+  { id: "s-home-evidence", title: "Production impact vs. reproducible demos", subtitle: "The detailed version", href: "/story#evidence", group: "Sections" },
+  { id: "s-home-principles", title: "How I work", subtitle: "The detailed version", href: "/story#principles", group: "Sections", keywords: "principles contracts tests observability" },
+  { id: "s-home-stack", title: "Stack explorer", subtitle: "The detailed version", href: "/story#stack", group: "Sections", keywords: "skills technologies tools" },
   { id: "s-projects-matrix", title: "Capability matrix", subtitle: "Projects", href: "/projects#matrix", group: "Sections" },
   { id: "s-fraud-feed", title: "Event replay with detector verdicts", subtitle: "Fraud Signals", href: "/projects/fraud-signals#feed", group: "Sections" },
   { id: "s-fraud-detectors", title: "Detector source + precision/recall", subtitle: "Fraud Signals", href: "/projects/fraud-signals#detectors", group: "Sections" },

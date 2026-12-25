@@ -30,7 +30,6 @@ const stack = [
 
 <CaseStudyLayout
   slug="ai-sql-optimizer"
-  eyebrow="Project 03 · Applied AI for data engineering"
   heroDescription="A CLI that parses Spark and Snowflake SQL with sqlglot, flags anti-patterns with six heuristic rules, and sends the SQL plus structured findings to Claude for a rewrite. Everything below is the real corpus and real analyzer output — no simulated results."
   heroLinks={[
     { href: "#workbench", label: "Open the workbench" },
@@ -44,15 +43,14 @@ const stack = [
 >
   <TerminalFrame
     slot="hero-visual"
-    class="mt-10 max-w-3xl"
+    class="mt-5"
     command="make benchmark"
     output={benchOutput}
     caption={`Captured by scripts/measure.py · ${measuredLabel()} · sqlglot ${corpus._meta.sqlglot}`}
   />
 
   <section id="workbench" class="cs-section" aria-labelledby="workbench-title">
-    <p class="kicker">Query workbench</p>
-    <h2 id="workbench-title" class="heading-1 mt-3">Five real queries, one anti-pattern each</h2>
+    <h2 id="workbench-title" class="heading-1">Five real queries, one anti-pattern each</h2>
     <p class="mt-3 max-w-[68ch] leading-relaxed text-muted">
       Pick a query to see what the analyzer actually reports, which ground-truth
       keywords it earns, a reference rewrite with its assumptions, and the exact
@@ -64,8 +62,7 @@ const stack = [
   </section>
 
   <section id="benchmark" class="cs-section" aria-labelledby="benchmark-title">
-    <p class="kicker">Benchmark</p>
-    <h2 id="benchmark-title" class="heading-1 mt-3">What the score does and doesn't measure</h2>
+    <h2 id="benchmark-title" class="heading-1">What the score does and doesn't measure</h2>
     <p class="mt-3 max-w-[68ch] leading-relaxed text-muted">
       The dry-run benchmark scores keyword overlap with ground truth and whether
       any finding fired. Both charts below come straight from the analyzer's output

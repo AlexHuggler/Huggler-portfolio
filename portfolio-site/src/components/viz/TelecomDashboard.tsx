@@ -267,7 +267,7 @@ export default function TelecomDashboard(): JSX.Element {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm">
-          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted">Market</span>
+          <span className="text-[13px] text-muted">Market</span>
           <select
             value={market}
             onChange={(e) => {

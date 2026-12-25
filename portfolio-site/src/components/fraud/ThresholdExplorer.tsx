@@ -125,7 +125,7 @@ export default function ThresholdExplorer(): JSX.Element {
             ))}
           </div>
           <fieldset>
-            <legend className="mb-2 font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+            <legend className="mb-2 text-[13px] text-muted">
               Threshold ({cfg.unit})
             </legend>
             <div className="flex flex-wrap gap-1.5">
@@ -142,7 +142,7 @@ export default function ThresholdExplorer(): JSX.Element {
                       onChange={() => setSelected((s) => ({ ...s, [kind]: r.threshold }))}
                     />
                     {cfg.fmt(r.threshold)}
-                    {r.threshold === cfg.shipped && <span className="text-[10px] font-semibold uppercase tracking-wider">shipped</span>}
+                    {r.threshold === cfg.shipped && <span className="text-[13px] font-semibold">shipped</span>}
                   </label>
                 );
               })}

@@ -11,7 +11,13 @@
  * - keyboard flows: skip link, palette, tabs, mobile menu, market filter,
  *   feed pause;
  * - reduced motion: no running CSS/Web animations after load;
- * - print: /resume fits in two pages;
+ * - the 3D stage, with WebGL drawn in software: starts, stops when paused or
+ *   settled, holds still with reduced motion or without a GPU, survives navigation, and every
+ *   page with a scene reads complete without WebGL;
+ * - the home page's story: one set of words at a time where it is told on the
+ *   spot, all of them down the page everywhere else, captions that finish
+ *   their count, and an ending that spells the name (in type everywhere else);
+ * - print: /resume fits in two pages, and the home page prints whole;
  * - optional screenshots at 375/768/1280/1440 in both themes.
  *
  * Browser: CHROMIUM_PATH (a Chromium executable) wins; otherwise a
@@ -36,6 +42,7 @@ const EXEC = process.env.CHROMIUM_PATH || (existsSync(PREINSTALLED) ? PREINSTALL
 
 const ROUTES = [
   "/",
+  "/story",
   "/about",
   "/resume",
   "/evidence",
@@ -63,9 +70,9 @@ const ok = (msg) => console.log(`  ok   ${msg}`);
 
 const browser = await chromium.launch({ executablePath: EXEC, args: ["--no-sandbox"] });
 
-async function newPage({ theme = "light", width = 1280, reducedMotion = "no-preference" } = {}) {
-  const ctx = await browser.newContext({
-    viewport: { width, height: 900 },
+async function newPage({ theme = "light", width = 1280, height = 900, reducedMotion = "no-preference", from = browser } = {}) {
+  const ctx = await from.newContext({
+    viewport: { width, height },
     colorScheme: theme,
     reducedMotion,
     acceptDownloads: true,
@@ -232,6 +239,18 @@ console.log("\n# Keyboard");
     () => ok("palette Enter navigates"),
     () => fail("palette Enter did not navigate"),
   );
+
+  // Everything above was a full page load; now arrive by a link and search again.
+  await page.goto(BASE + "/", { waitUntil: "networkidle" });
+  await page.locator('header a[href="/about"]').first().click();
+  await page.waitForURL(/\/about/);
+  await page.waitForTimeout(600);
+  await page.keyboard.press("Control+k");
+  await page.waitForTimeout(300);
+  const dialogs = await page.locator("dialog[open]").count();
+  dialogs === 1 && page.__errors.length === 0
+    ? ok("palette still opens after following a link")
+    : fail(`palette after following a link: ${dialogs} open, ${page.__errors.join(" | ")}`);
   await page.context().close();
 }
 {
@@ -293,7 +312,7 @@ console.log("\n# Keyboard");
 
 // --------------------------------------------------------------------------
 console.log("\n# Reduced motion");
-for (const route of ["/", "/projects/fraud-signals", "/projects/telecom-lakehouse"]) {
+for (const route of ["/", "/story", "/projects/fraud-signals", "/projects/telecom-lakehouse"]) {
   const page = await newPage({ reducedMotion: "reduce" });
   await page.goto(BASE + route, { waitUntil: "networkidle" });
   await settle(page);
@@ -305,6 +324,204 @@ for (const route of ["/", "/projects/fraud-signals", "/projects/telecom-lakehous
 }
 
 // --------------------------------------------------------------------------
+console.log("\n# 3D stage");
+{
+  // Software WebGL, so this passes on machines without a GPU. Small windows keep it quick.
+  const gl = await chromium.launch({
+    executablePath: EXEC,
+    args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+  });
+  const size = { width: 920, height: 520, from: gl };
+  // Where WebGL runs in software the stage shows stills. To test motion, hide the
+  // driver's name from it and give it a steady clock.
+  const asIfGpu = () => {
+    WebGL2RenderingContext.prototype.getParameter = () => "GPU";
+    const raf = window.requestAnimationFrame.bind(window);
+    let now = 0;
+    window.requestAnimationFrame = (cb) => raf(() => cb((now += 40)));
+  };
+  const countFrames = () => {
+    window.__stageTicks = 0;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => (window.__stageTicks++, raf(cb));
+  };
+  const stageOn = (page) =>
+    page.waitForFunction(() => document.getElementById("stage")?.hasAttribute("data-on"), null, { timeout: 60_000 }).then(
+      () => true,
+      () => false,
+    );
+  const framesIn = async (page, ms) => {
+    const before = await page.evaluate(() => window.__stageTicks);
+    await page.waitForTimeout(ms);
+    return (await page.evaluate(() => window.__stageTicks)) - before;
+  };
+  // Drawing in software is slow, so give things time to come to rest.
+  const rests = async (page) => {
+    for (let i = 0; i < 30; i++) if ((await framesIn(page, 1000)) === 0) return true;
+    return false;
+  };
+
+  /** The story's words and whether each can be seen. */
+  const words = (page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("[data-story] .beat")].map((beat) => {
+        const title = beat.querySelector("h3");
+        return { title: title.textContent, seen: Number(getComputedStyle(title).opacity) > 0.99 };
+      }),
+    );
+  const tallies = (page) => page.evaluate(() => [...document.querySelectorAll("[data-tally]")].map((t) => t.textContent));
+  {
+    // Home opens with one short move and then holds still, so it needs no pause control.
+    const page = await newPage({ ...size, height: 600 });
+    await page.addInitScript(asIfGpu);
+    await page.addInitScript(countFrames);
+    await page.goto(BASE + "/", { waitUntil: "load" });
+    const figure = () => page.evaluate(() => getComputedStyle(document.querySelector("#hero [data-figure]")).opacity);
+    const before = await figure();
+    (await stageOn(page)) ? ok("stage starts on /") : fail("stage did not start on /");
+    (await framesIn(page, 1000)) > 0 ? ok("the figure turns out to be bars") : fail("the figure on / never moves");
+    (await rests(page)) ? ok("and then comes to rest on its own") : fail("frames are still drawn once the figure is built");
+    const after = await figure();
+    before === "1" && after === "0"
+      ? ok("the typed figure shows until the 3D one takes over")
+      : fail(`typed figure: opacity ${before} before the stage, ${after} after`);
+
+    // Told on the spot: stop where each beat is complete, and its words are the only ones there.
+    const stops = await page.evaluate(() => {
+      let at = 0.5; // the opening words leave first
+      return [...document.querySelectorAll("[data-story] [data-takes]")].map((beat) => {
+        for (const take of beat.dataset.takes.split(" ")) at += take.split(":").slice(1).reduce((a, n) => a + Number(n), 0);
+        return { title: beat.querySelector("h3").textContent, y: Math.round((at + 0.08) * innerHeight) };
+      });
+    });
+    for (const { title, y } of stops) {
+      await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), y);
+      const still = await rests(page);
+      await page.waitForTimeout(900);
+      const seen = (await words(page)).filter((w) => w.seen).map((w) => w.title);
+      still && seen.length === 1 && seen[0] === title
+        ? ok(`story: "${title}" comes to rest with its own words`)
+        : fail(`story: at "${title}" the page shows ${JSON.stringify(seen)}${still ? "" : " and never rests"}`);
+    }
+    const [flagged, hours] = await tallies(page);
+    flagged === "1,200+" && hours === "0" ? ok("captions finish their count") : fail(`captions stop at ${flagged} accounts and ${hours} hours`);
+    // The last number waits for its words to leave, then its bars spell the name.
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    const ended = await rests(page);
+    await page.waitForTimeout(900);
+    const end = await page.evaluate(() => ({
+      type: getComputedStyle(document.querySelector("[data-site-footer] [data-figure]")).opacity,
+      question: getComputedStyle(document.querySelector("#contact [data-under]")).opacity,
+      line: document.querySelector("[data-site-footer] [data-ground]").getBoundingClientRect().bottom < innerHeight,
+    }));
+    ended && end.type === "0" && end.question === "0" && end.line
+      ? ok("the story ends on the name, in bars")
+      : fail(`end of the story: ${JSON.stringify({ ended, ...end })}`);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    const home = await rests(page);
+    await page.waitForTimeout(600);
+    const top = await page.evaluate(() => getComputedStyle(document.querySelector("[data-under]")).opacity);
+    home && top === "1" && (await words(page)).every((w) => !w.seen)
+      ? ok("back at the top the opening is whole again")
+      : fail(`back at the top: opening words at ${top}, rests: ${home}`);
+    page.__errors.length ? fail(`console on / with the stage on: ${page.__errors.join(" | ")}`) : ok("no console errors on / with the stage on");
+    await page.context().close();
+  }
+  for (const [why, options] of [
+    ["reduced motion", { ...size, width: 1280, height: 720, reducedMotion: "reduce" }],
+    ["a phone", { ...size, width: 375, height: 740 }],
+    ["a short window", { ...size, width: 1000, height: 480 }],
+  ]) {
+    const page = await newPage(options);
+    await page.goto(BASE + "/", { waitUntil: "load" });
+    await stageOn(page);
+    const told = await page.evaluate(() => document.documentElement.hasAttribute("data-told"));
+    const list = await words(page);
+    const name = await page.evaluate(() => {
+      const el = document.querySelector("[data-site-footer] [data-coda]");
+      return [...el.querySelectorAll("[data-figure]")].some((f) => f.getBoundingClientRect().width > innerWidth * 0.8 && getComputedStyle(f).opacity === "1");
+    });
+    name ? ok(`footer on ${why}: the name is type, as wide as the page`) : fail(`footer on ${why}: the name can't be seen`);
+    !told && list.length > 0 && list.every((w) => w.seen)
+      ? ok(`story on ${why}: told down the page, nothing hidden`)
+      : fail(`story on ${why}: ${JSON.stringify({ told, list })}`);
+    await page.context().close();
+  }
+  {
+    const page = await newPage(size);
+    await page.addInitScript(asIfGpu);
+    await page.addInitScript(countFrames);
+    await page.goto(BASE + "/story", { waitUntil: "load" });
+    (await stageOn(page)) ? ok("stage starts on /story") : fail("stage did not start on /story");
+    (await framesIn(page, 1500)) > 0 ? ok("opening scene is moving") : fail("opening scene is not moving");
+    await page.click("[data-stage-toggle]");
+    (await rests(page)) ? ok("pause stops the renderer") : fail("frames are still drawn while paused");
+    await page.click("[data-stage-toggle]");
+
+    await page.evaluate(() => document.querySelector('[data-scene="tiers"]').scrollIntoView({ block: "center", behavior: "instant" }));
+    (await rests(page)) ? ok("renderer sleeps once a scene has settled") : fail("frames are still drawn on a settled scene");
+
+    await page.evaluate(() => (document.querySelector("#stage canvas").__kept = true));
+    await page.locator('a[href="/projects/telecom-lakehouse"]').first().dispatchEvent("click");
+    await page.waitForURL(/telecom-lakehouse/);
+    await page.waitForTimeout(1500);
+    const kept = await page.evaluate(() => document.querySelector("#stage canvas")?.__kept === true && document.documentElement.dataset.stage === "on");
+    kept ? ok("the canvas survives page navigation") : fail("the canvas was rebuilt on navigation");
+    page.__errors.length ? fail(`console with the stage on: ${page.__errors.join(" | ")}`) : ok("no console errors with the stage on");
+    await page.context().close();
+  }
+  for (const [why, options, route] of [
+    ["reduced motion", { ...size, reducedMotion: "reduce" }, "/"],
+    ["software WebGL", size, "/"],
+    ["reduced motion", { ...size, reducedMotion: "reduce" }, "/story"],
+    ["software WebGL", size, "/story"],
+  ]) {
+    const page = await newPage(options);
+    await page.addInitScript(countFrames);
+    await page.goto(BASE + route, { waitUntil: "load" });
+    const on = await stageOn(page);
+    await page.waitForTimeout(500);
+    const frames = await framesIn(page, 1500);
+    const toggle = await page.locator("[data-stage-toggle]").isVisible();
+    on && frames === 0 && !toggle
+      ? ok(`${why} ${route}: a still scene, no pause control needed`)
+      : fail(`${why} ${route}: stage on: ${on}, ${frames} frames, pause control visible: ${toggle}`);
+    await page.context().close();
+  }
+  for (const theme of THEMES) {
+    for (const route of ["/", "/story"]) {
+      const page = await newPage({ ...size, width: 1280, height: 720, theme, reducedMotion: "reduce" });
+      await page.goto(BASE + route, { waitUntil: "load" });
+      await stageOn(page);
+      await axe(page, `${theme} ${route} with the stage on`);
+      await page.context().close();
+    }
+  }
+  await gl.close();
+}
+{
+  // No WebGL2 at all.
+  for (const route of ["/", "/story", "/projects", "/projects/fraud-signals", "/about", "/contact"]) {
+    const page = await newPage();
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = () => null;
+    });
+    await page.goto(BASE + route, { waitUntil: "networkidle" });
+    await page.waitForFunction(() => document.documentElement.dataset.stage === "off", null, { timeout: 10_000 }).catch(() => {});
+    const state = await page.evaluate(() => ({
+      stage: document.documentElement.dataset.stage,
+      canvas: getComputedStyle(document.getElementById("stage")).visibility,
+      title: document.querySelector("h1")?.checkVisibility() ?? false,
+      figures: [...document.querySelectorAll("[data-figure], [data-story] h3")].every((el) => getComputedStyle(el).opacity === "1"),
+    }));
+    state.stage === "off" && state.canvas === "hidden" && state.title && state.figures && !page.__errors.length
+      ? ok(`without WebGL ${route}: page stands on its own`)
+      : fail(`without WebGL ${route}: ${JSON.stringify(state)} ${page.__errors.join(" | ")}`);
+    await page.context().close();
+  }
+}
+
+// --------------------------------------------------------------------------
 console.log("\n# Print");
 {
   const page = await newPage();
@@ -313,6 +530,24 @@ console.log("\n# Print");
   const pdf = await page.pdf({ format: "Letter", printBackground: false });
   const pages = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
   pages <= 2 ? ok(`/resume prints on ${pages} page(s)`) : fail(`/resume prints on ${pages} pages`);
+  await page.context().close();
+}
+{
+  // Whatever the scroll position was doing to the home page, paper gets all of it.
+  const page = await newPage();
+  await page.goto(BASE + "/", { waitUntil: "networkidle" });
+  await page.waitForFunction(() => document.documentElement.dataset.stage !== "wait", null, { timeout: 60_000 }).catch(() => {});
+  await page.emulateMedia({ media: "print" });
+  await page.waitForTimeout(600);
+  const paper = await page.evaluate(() => ({
+    figures: [...document.querySelectorAll("[data-figure]")].map((f) => getComputedStyle(f).opacity),
+    words: [...document.querySelectorAll("[data-story] h3")].map((h) => getComputedStyle(h).opacity),
+    counts: [...document.querySelectorAll(".tally")].map((t) => t.innerText.trim()),
+    height: document.querySelector("[data-story]").offsetHeight,
+  }));
+  paper.figures.every((o) => o === "1") && paper.words.every((o) => o === "1") && !paper.counts.some((c) => /^0/.test(c)) && paper.height < 1600
+    ? ok("/ prints whole: both figures, every beat, finished counts")
+    : fail(`/ in print: ${JSON.stringify(paper)}`);
   await page.context().close();
 }
 

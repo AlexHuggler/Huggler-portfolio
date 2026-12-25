@@ -106,10 +106,15 @@ export function yearsOfExperience(now = new Date()): number {
   return Math.floor((now.getUTCFullYear() - y) + (now.getUTCMonth() + 1 - m) / 12);
 }
 
-export function durationLabel(start: string, end: string | null, now = new Date()): string {
+/** Whole months from one "2023-03" to another, or to the month the site is built in. */
+export function monthsBetween(start: string, end: string | null, now = new Date()): number {
   const [sy, sm] = start.split("-").map(Number);
   const [ey, em] = end ? end.split("-").map(Number) : [now.getUTCFullYear(), now.getUTCMonth() + 1];
-  const months = (ey - sy) * 12 + (em - sm);
+  return (ey - sy) * 12 + (em - sm);
+}
+
+export function durationLabel(start: string, end: string | null, now = new Date()): string {
+  const months = monthsBetween(start, end, now);
   const y = Math.floor(months / 12);
   const mo = months % 12;
   return [y && `${y} yr${y > 1 ? "s" : ""}`, mo && `${mo} mo`].filter(Boolean).join(" ");
